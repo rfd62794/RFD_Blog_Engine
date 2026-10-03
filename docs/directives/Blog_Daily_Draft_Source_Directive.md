@@ -13,7 +13,7 @@ generation model router's free-lane fallback quietly includes a paid model.
 - `blog_engine/infra/model_router.py` (the `generation` role's candidate list only)
 - `blog_engine/core/generator.py` (`RFD_CONTENT_FRAME_PROMPT` only — add one instruction, do not
   restructure the frame)
-- New `blog_engine/core/source_scan.py`
+- New file `source_scan.py` under `blog_engine/core/`
 - New `blog_engine/cli.py` command `generate-daily`
 - Tests under `tests/`
 
@@ -22,7 +22,7 @@ generation model router's free-lane fallback quietly includes a paid model.
 1. **Fix the paid-model leak.** In `model_router.py`, `role_models["generation"]`'s OpenRouter
    entry is `("openrouter", "anthropic/claude-3-haiku")` — a paid model. Replace it with a
    free-tier OpenRouter slug (an id ending `:free`, matching the convention in
-   `docs/superpowers/specs/2026-09-24-free-lane.md`; pick any currently-free general-purpose
+   `C:/Github/AgentFlow/docs/superpowers/specs/2026-09-24-free-lane.md`; pick any currently-free general-purpose
    instruct model, e.g. a Llama or Gemma `:free` variant — check what's actually listed free at
    https://openrouter.ai/api/v1/models is out of scope for this offline run, so pick a
    well-known `:free`-suffixed slug and leave a one-line comment naming it explicitly as free-tier
@@ -37,7 +37,7 @@ generation model router's free-lane fallback quietly includes a paid model.
    `[ROBERT: fill in — <what's missing>]` instead of inventing it. Never state a fact you were not
    given."* Do not otherwise change the frame's structure, word count, or banned-words list.
    Add/extend a test on `_build_prompt` asserting this sentence is present in the rendered prompt.
-3. **`blog_engine/core/source_scan.py`** — new module:
+3. **`source_scan.py`** (new module in `blog_engine/core/`):
    - `ALLOWED_REPOS: list[str]` — a small constant list of absolute repo paths this scan is allowed
      to read (start with just this repo's own path and `C:/Github/AgentFlow`; read from a
      `SOURCE_SCAN_REPOS` env var if set — comma-separated absolute paths — else fall back to the
@@ -88,9 +88,9 @@ generation model router's free-lane fallback quietly includes a paid model.
 ```
 uv run pytest -q
 ```
-Record the exact pass/fail count before your changes and after. All existing tests must still
+Record the exact count of passing and failing tests before your changes and after. All existing tests must still
 pass; add new tests for: the paid-model assertion (item 1), the prompt sentence (item 2),
-`scan_recent_activity` on a fixture git repo with mocked/temp commits (use `tmp_path` + real `git
+`scan_recent_activity` on a fixture git repo with temporary commits (use `tmp_path` + real `git
 init`/`git commit` inside the test, not a mock of `subprocess` — this is a case where testing
 against a real throwaway repo is more honest than mocking git), `register_candidates` idempotency
 (running it twice registers nothing the second time), and `generate-daily --dry-run` printing
@@ -130,17 +130,25 @@ Test counts before and after; the exact free-tier model slugs chosen (flagged fo
 verification); the full path of every new/changed file; confirmation that `git status` shows
 nothing new under `data/`.
 
+## Sandbox needs
+
+- Read(C:/Github/AgentFlow/**)
+- Exec(uv run pytest)
+
 <!-- queue:start -->
 ## Queue
 
 | Field | Value |
 |---|---|
 | Status | Queued |
-| Assigned to | - |
+| Assigned to | devin |
 | Branch | directive/rfd-blog-engine-blog-daily-draft-source-directive |
 | Base branch | spec/daily-draft-loop |
-| Base commit | - |
 
 **Status log**
 - 2026-09-27 09:30 · robert-claude · none → Queued — written alongside the daily-draft-loop spec; not yet approved or dispatched
+- 2026-09-28 19:27 · devin-overseer (delegated) · assignee none -> devin
+- 2026-09-28 19:28 · devin-overseer (delegated) · Queued → Approved
+- 2026-10-01 16:47 · dispatcher · Approved → Blocked — preflight: needs: Read(C:/Github/AgentFlow/**)
+- 2026-10-03 17:06 · robert-claude-laptop · Blocked → Queued — Sandbox needs added (225c498); preflight Read(AgentFlow) block cleared
 <!-- queue:end -->
