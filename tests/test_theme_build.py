@@ -108,6 +108,23 @@ def test_style_css_child_header_and_tokens():
     assert ".arcade-card" in css
 
 
+def test_footer_links_point_at_existing_destinations():
+    # Each destination answered 200 on 2026-11-28; the ones refused here did not.
+    html = (THEME_DIR / "parts" / "footer.html").read_text(encoding="utf-8")
+    for url in (
+        "https://rfditservices.com/projects/#case-studies",
+        "https://games.rfditservices.com/studio/",
+        "https://dev.to/robert_floyddugger_6f9a4",
+    ):
+        assert f'href="{url}"' in html
+    for dead in (
+        "rfditservices.com/case-studies",
+        "studio.rfditservices.com",
+        'href="https://dev.to/rfd"',
+    ):
+        assert dead not in html
+
+
 def test_functions_php_lane_map():
     php = (THEME_DIR / "functions.php").read_text(encoding="utf-8")
     assert "wp_enqueue_style" in php
