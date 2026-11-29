@@ -72,6 +72,12 @@ h3 { font-size: 17px; font-weight: 700; }
   font-weight: 600;
 }
 .btn-primary:hover, .btn-primary:focus-visible { background: var(--accent-strong); opacity: 1; }
+/* Core navigation CSS sets background-color: inherit on menu items with a
+   stronger selector than .btn-primary, so the header button needs its own. */
+.wp-block-navigation .wp-block-navigation-item.btn-primary { background-color: var(--accent); }
+.wp-block-navigation .wp-block-navigation-item.btn-primary:hover,
+.wp-block-navigation .wp-block-navigation-item.btn-primary:focus-within { background-color: var(--accent-strong); }
+.wp-block-navigation .wp-block-navigation-item.btn-primary > a { color: #00354a; }
 .chip {
   display: inline-block;
   padding: 2px 10px;
