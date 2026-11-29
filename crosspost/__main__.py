@@ -1,0 +1,162 @@
+"""Entry point: `python -m crosspost`. One article per run; dry run unless CROSSPOST_LIVE=1."""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import sys
+import time
+from datetime import datetime, timezone
+
+from .convert import html_to_markdown
+from .devto import DevTo
+from .errors import CrosspostError, LedgerConflict
+from .ledger import open_ledger
+from .wordpress import WordPress
+
+log = logging.getLogger("crosspost")
+DEFAULT_BLOG = "https://blog.rfditservices.com"
+DEFAULT_BACKFILL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "backfill.json")
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _parse(ts: str) -> datetime:
+    return datetime.fromisoformat(ts.replace("Z", "+00:00")).astimezone(timezone.utc) \
+        if "+" in ts or ts.endswith("Z") else datetime.fromisoformat(ts).replace(tzinfo=timezone.utc)
+
+
+def load_backfill(path: str) -> tuple[list[int], float]:
+    if not os.path.exists(path):
+        return [], 3.0
+    with open(path) as fh:
+        data = json.load(fh)
+    return [int(i) for i in data.get("ids", [])], float(data.get("every_days", 3))
+
+
+def build_body(post: dict, markdown: str, backfill: bool) -> str:
+    if backfill:
+        day = post["date_gmt"][:10]
+        return f"Originally published on {day} on my blog.\n\n{markdown}"
+    return markdown
+
+
+def run(env: dict, http, now: datetime | None = None, sleep=time.sleep) -> str:
+    """Do one run. Returns a one-line outcome. Raises CrosspostError on failure."""
+    since = env.get("CROSSPOST_SINCE")
+    if not since:
+        raise CrosspostError("CROSSPOST_SINCE is required")
+    live = env.get("CROSSPOST_LIVE") == "1"
+    now = now or _now()
+    key = env.get("DEVTO_API_KEY")
+    if not key:
+        raise CrosspostError("DEVTO_API_KEY is not set")
+    uri = env.get("LEDGER_URI")
+    if not uri:
+        raise CrosspostError("LEDGER_URI is required")
+
+    wp = WordPress(env.get("WP_BASE_URL", DEFAULT_BLOG), http)
+    devto = DevTo(key, http, sleep=sleep)
+    ledger = open_ledger(uri, http)
+    data, generation = ledger.load()
+    entries = data.setdefault("entries", [])
+    copied_ids = {e["wp_id"] for e in entries}
+    copied_links = {e["link"] for e in entries}
+    for e in entries:
+        if e.get("status") == "pending":
+            raise CrosspostError(
+                f"ledger has an unfinished entry for post {e['wp_id']}; check Dev.to, then fix it"
+            )
+
+    remote = devto.own_canonical_urls()
+
+    def done(p: dict) -> bool:
+        return p["id"] in copied_ids or p["link"] in copied_links or p["link"] in remote
+
+    chosen, backfill = None, False
+    for p in wp.new_posts(since):
+        if not done(p):
+            chosen = p
+            break
+        log.info("skip post %s: already copied", p["id"])
+
+    if chosen is None:
+        ids, every_days = load_backfill(env.get("BACKFILL_FILE", DEFAULT_BACKFILL))
+        last = [e for e in entries if e.get("kind") == "backfill"]
+        due = True
+        if last:
+            age = now - _parse(max(e["created_at"] for e in last))
+            due = age.total_seconds() >= every_days * 86400
+        if ids and due:
+            for pid in ids:
+                if pid in copied_ids:
+                    continue
+                p = wp.get_post(pid)
+                if p is None:
+                    log.info("skip listed post %s: not publicly readable", pid)
+                    continue
+                if done(p):
+                    log.info("skip listed post %s: already copied", pid)
+                    continue
+                chosen, backfill = p, True
+                break
+
+    if chosen is None:
+        return "nothing to copy"
+
+    title = chosen["title"]
+    body = build_body(chosen, html_to_markdown(chosen["content"]), backfill)
+    tags = wp.tag_names(chosen["tag_ids"])
+    kind = "backfill" if backfill else "new"
+    if not live:
+        log.info("DRY RUN: would create %s article %r (post %s) tags=%s canonical=%s",
+                 kind, title, chosen["id"], tags[:4], chosen["link"])
+        return "dry run: nothing written"
+
+    # Claim the post in the ledger first (generation precondition), then create.
+    entry = {"wp_id": chosen["id"], "link": chosen["link"], "kind": kind,
+             "status": "pending", "created_at": now.isoformat()}
+    entries.append(entry)
+    generation = ledger.save(data, generation)  # LedgerConflict => nothing was created
+    try:
+        article = devto.create(title, body, tags, chosen["link"])
+    except Exception:
+        entries.remove(entry)
+        try:
+            ledger.save(data, generation)
+        except CrosspostError:
+            log.error("could not remove the ledger claim for post %s", chosen["id"])
+        raise
+    entry.update(status="done", devto_id=article["id"], devto_url=article["url"])
+    ledger.save(data, generation)
+    return f"created {kind} article for post {chosen['id']}"
+
+
+def main(env: dict | None = None, http=None) -> int:
+    logging.basicConfig(level=logging.INFO, stream=sys.stderr, format="%(levelname)s %(message)s")
+    env = dict(os.environ) if env is None else env
+    own_http = http is None
+    if own_http:
+        import httpx
+        http = httpx.Client(timeout=30.0)
+    try:
+        log.info(run(env, http))
+        return 0
+    except LedgerConflict:
+        log.error("FAILED: another run changed the ledger; nothing was created by this run")
+        return 1
+    except CrosspostError as e:
+        log.error("FAILED: %s", e)
+        return 1
+    except Exception as e:  # never print headers or the key
+        log.error("FAILED: unexpected %s", type(e).__name__)
+        return 1
+    finally:
+        if own_http:
+            http.close()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
