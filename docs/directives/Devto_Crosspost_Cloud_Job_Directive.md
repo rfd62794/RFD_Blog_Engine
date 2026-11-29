@@ -53,6 +53,20 @@ New package `crosspost/` (`__main__.py`, `wordpress.py`, `devto.py`, `convert.py
     bucket, a 15-minute Scheduler trigger and a failed-run email alert. It never takes or prints a
     secret value.
 
+### Slow roll-out of older posts (added 2026-11-28, Robert: "a slow roll-out of Older Blog Posts to Dev.To along-side the newer ones, automated")
+
+11. `crosspost/backfill.json` is an ordered list of WordPress post ids approved for copying, plus
+    `every_days` (default 3). It ships **empty**; only ids in it are ever backfilled. Older posts
+    not in the list are never copied.
+12. A new post (item 1) always goes first. If there is none, and at least `every_days` have passed
+    since the last backfill entry in the ledger, copy the next listed id that is still published
+    and not already on Dev.to. Still at most one article per run.
+13. A listed id that is not publicly readable (hidden, draft, deleted) is skipped and logged.
+14. A backfilled article begins with one line: "Originally published on <date> on my blog." and
+    keeps `canonical_url`.
+15. Tests cover: empty list copies nothing; order; spacing; new post takes priority; skipped
+    hidden and already-copied ids; the opening line.
+
 ## 4. What NOT to do
 
 - Do not change `blog_engine/`, existing tests, or any publishing gate.
