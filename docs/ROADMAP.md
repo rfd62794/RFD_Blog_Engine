@@ -277,7 +277,7 @@ milestones:
     needs: [M7.1, M7.2]
     status: pending
     directive: docs/directives/Blog_Pack_Only_Generation_Directive.md
-    detail: generate() requires a pack when the template demands it; model cites [S#] per claim; post-render strips citations into a claim ledger; bogus refs fail closed via [ROBERT: verify] + content_guard.
+    detail: 'generate() requires a pack when the template demands it; model cites [S#] per claim; post-render strips citations into a claim ledger; bogus refs fail closed via [ROBERT: verify] + content_guard.'
     accept:
     - test: uv run pytest -q
   - id: M7.5
