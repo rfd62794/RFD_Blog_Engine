@@ -233,7 +233,7 @@ milestones:
 - id: M7
   title: Real-voice pipeline - typed posts, sourced claims, review gates
   status: pending
-  goal: Designed with Robert 2026-10-11; full plan docs/plans/2026-10-11-real-voice-pipeline.md. Six post-type templates as data, deterministic source packs (GitHub + scheduled interviews), and a draft review gate that treats style tells as warnings and verifiable facts as the hard gate.
+  # Designed with Robert 2026-10-11; full plan docs/plans/2026-10-11-real-voice-pipeline.md. Six post-type templates as data, deterministic source packs (GitHub + scheduled interviews), and a draft review gate that treats style tells as warnings and verifiable facts as the hard gate.
   exit:
   - test: uv run pytest -q
   steps:
