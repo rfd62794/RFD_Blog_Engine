@@ -202,7 +202,8 @@ function rfd_blog_render_pagination_link( string $html ): string {
 
 add_filter( 'render_block_core/query-pagination-numbers', 'rfd_blog_render_pagination_numbers' );
 function rfd_blog_render_pagination_numbers( string $html ): string {
-	return rfd_blog_add_classes( $html, array( 'class_name' => 'page-numbers' ), array( 'rfd-btn', 'rfd-btn--secondary', 'rfd-btn--sm' ) );
+	// Real links only: the current-page span (keeps aria-current) and the dots span get no button classes.
+	return rfd_blog_add_classes( $html, array( 'tag_name' => 'a', 'class_name' => 'page-numbers' ), array( 'rfd-btn', 'rfd-btn--secondary', 'rfd-btn--sm' ) );
 }
 
 /**

@@ -11,6 +11,16 @@ JetBrains Mono. The kit is vendored (copied, not linked) in `rfd-blog/assets/sit
 - Static mock for screenshots (NOT a WordPress render): `uv run python theme/mock_render.py OUT_DIR`.
 - Tests: `uv run pytest tests/test_theme_build.py tests/test_theme_site_kit.py`.
 
+## Requirements and cautions
+
+- WordPress 6.4 or newer (WP_HTML_Tag_Processor 6.2, script `strategy` 6.3, post-time-to-read 6.4); PHP 8.0 or newer.
+- Do NOT edit or save the header or footer template parts in the Site Editor. A saved copy lives in the database and
+  overrides the theme file; users without `unfiltered_html` get the inline svg and button stripped by kses; the
+  door-nav `aria-current` marker would be lost. If it happens: Appearance > Editor > Patterns/Template parts >
+  "Clear customizations" restores the theme file.
+- theme.json re-declares the parent's (Twenty Twenty-Five) palette slugs (base, base-2, contrast, accent-1..6) and font
+  slugs (manrope, fira-code) as aliases of kit tokens and stacks, so parent styles follow the kit. Do not remove them.
+
 ## Install checklist (Robert)
 
 Before: export or back up the site (Tools > Export, host backup), and note the currently active theme so you
@@ -23,5 +33,5 @@ can switch back.
    (toggle in the header), at desktop and phone width.
 5. Check the cross-links (Consulting, Arcade, Play, Contact) and that Site Kit analytics still reports.
 
-Rollback: Appearance > Themes > activate the previous theme (the old RFD Blog zip or Twenty Twenty-Five).
+Rollback: keep the previous theme zip (re-upload it) or the old theme folder: uploading the same slug replaces the folder. Or activate Twenty Twenty-Five.
 Posts, URLs and plugins are untouched by a theme switch.
