@@ -15,7 +15,7 @@
 	<p>Convoso, dialer ops, DNC compliance, and the spreadsheets holding it all together — this is the day job.</p>
 	<!-- /wp:paragraph -->
 	<!-- wp:paragraph -->
-	<p><a class="btn-primary" href="https://rfditservices.com/contact">Get in touch</a></p>
+	<p><a class="rfd-btn rfd-btn--primary" href="https://rfditservices.com/contact/">Get in touch</a></p>
 	<!-- /wp:paragraph -->
 </div>
 <!-- /wp:group -->

@@ -1,0 +1,21 @@
+{
+  "kit": "RFD site kit",
+  "version": "2.0.0",
+  "source_repo": "rfd62794/RFDGameStudio",
+  "source_path": "shared/site-kit/",
+  "source_commit": "6c961855fd37d0b2fd009ff647145a9f7dd2daef",
+  "note": "Copied, not linked. To update: copy the new kit files, regenerate this lock with theme/site_kit_lock.py --write, bump the version and commit together. fonts/*.woff2 are the kit's referenced font files (OFL, see fonts/OFL.txt, which is not hashed).",
+  "files": {
+    "assets/site-kit/tokens.css": "8559e108c6b4fec30ebf5a138b560bbaa01aedf9225ee97c713c69feade098ff",
+    "assets/site-kit/fonts.css": "dd075532c9a0e461aed3fb264f1f563e726d80c17022074e9534cf1b62219641",
+    "assets/site-kit/components.css": "578c6b00d7c2951d975317af93a823217b010bb0e049cdcbbcfc7464368e4d17",
+    "assets/site-kit/doors.css": "59d9f443c8bd6d3035f084c4e2e62d8cc4f1178d52c10999360daabb8fb16b36",
+    "assets/site-kit/theme-toggle.js": "e194170092a4ad32666cfc98f16ffdc521e999769ff12cf3eef0bcc682ae4b93",
+    "assets/site-kit/mark.svg": "2002424ddff1faf27d9e25dd2f5ce1057bafaa8170f66ad7dc264417472aa3e2",
+    "assets/site-kit/fonts/inter-latin-400-normal.woff2": "dd05e326cf8eac3b55acecf29c842ed73e6e6dd06491cf47f7e8800680ab3e33",
+    "assets/site-kit/fonts/inter-latin-600-normal.woff2": "62553d159189834af73c9a6264704be5b2bee9a08da66a14768d8e5c6ffd2cdb",
+    "assets/site-kit/fonts/inter-latin-800-normal.woff2": "e4a6db93190ce6c09e9871496bc63a2b7a59838435e8ec23996afd9619bc3883",
+    "assets/site-kit/fonts/jetbrains-mono-latin-400-normal.woff2": "7c53386f55c866c1b4c9309c4bcf74eda10896aab3a1780b0af5cc4976e27a27",
+    "assets/site-kit/fonts/sora-latin-700-normal.woff2": "3246981b1566cd0bdcf5f5d362c7a0c5b269cd636bd8b37e730c6e0c8cf536b5"
+  }
+}

@@ -15,7 +15,7 @@
 	<p>The arcade gets the experiments first — dev notes and session write-ups land here after.</p>
 	<!-- /wp:paragraph -->
 	<!-- wp:paragraph -->
-	<p><a class="btn-primary" href="https://games.rfditservices.com">Visit the arcade</a> &nbsp; <a href="https://github.com/rfd62794">GitHub</a></p>
+	<p><a class="rfd-btn rfd-btn--primary" href="https://games.rfditservices.com/">Visit the arcade</a> &nbsp; <a class="rfd-btn rfd-btn--secondary" href="https://github.com/rfd62794">GitHub</a></p>
 	<!-- /wp:paragraph -->
 </div>
 <!-- /wp:group -->
