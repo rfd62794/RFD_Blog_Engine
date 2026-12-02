@@ -182,7 +182,7 @@ function rfd_blog_render_categories( string $html ): string {
 	if ( is_home() ) {
 		$all  = '<li class="cat-item cat-item-all"><a class="rfd-tag rfd-tag--accent" href="' . esc_url( home_url( '/' ) ) . '">All</a></li>';
 		$html = (string) preg_replace_callback(
-			'/<ul[^>]*>/',
+			'/<ul\b[^>]*>/',
 			static function ( array $m ) use ( $all ): string {
 				return $m[0] . $all;
 			},
