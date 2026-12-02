@@ -181,7 +181,14 @@ add_filter( 'render_block_core/categories', 'rfd_blog_render_categories' );
 function rfd_blog_render_categories( string $html ): string {
 	if ( is_home() ) {
 		$all  = '<li class="cat-item cat-item-all"><a class="rfd-tag rfd-tag--accent" href="' . esc_url( home_url( '/' ) ) . '">All</a></li>';
-		$html = (string) preg_replace( '/(<ul\b[^>]*>)/', '$1' . $all, $html, 1 );
+		$html = (string) preg_replace_callback(
+			'/<ul[^>]*>/',
+			static function ( array $m ) use ( $all ): string {
+				return $m[0] . $all;
+			},
+			$html,
+			1
+		);
 	}
 	return rfd_blog_add_classes( $html, array( 'tag_name' => 'a' ), array( 'rfd-tag' ) );
 }
