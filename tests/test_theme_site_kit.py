@@ -22,7 +22,7 @@ def _theme_files(*suffixes):
 
 def test_lock_file_matches_vendored_files():
     lock = json.loads(LOCK.read_text(encoding="utf-8"))
-    assert lock["version"] == "2.0.0"
+    assert lock["version"] == "2.0.1"
     assert re.fullmatch(r"[0-9a-f]{40}", lock["source_commit"])
     assert lock["files"], "lock lists no files"
     for rel, want in lock["files"].items():

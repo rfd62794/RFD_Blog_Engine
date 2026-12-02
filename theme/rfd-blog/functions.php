@@ -2,7 +2,7 @@
 /**
  * RFD Blog child theme (parent: Twenty Twenty-Five).
  *
- * Adopts the RFD site kit v2.0.0 and maps post categories onto the two lanes
+ * Adopts the RFD site kit v2.0.1 and maps post categories onto the two lanes
  * (consulting and building) so the end-of-post call to action shows the right one.
  */
 
@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Site kit version vendored under assets/site-kit/ (see site-kit.lock there). Used as the cache-busting
  * version for the kit files, so a kit bump changes the URL.
  */
-const RFD_BLOG_KIT_VERSION = '2.0.0';
+const RFD_BLOG_KIT_VERSION = '2.0.1';
 
 /**
  * Enqueue order matters: parent Twenty Twenty-Five stylesheet, then the kit (tokens, fonts, components,

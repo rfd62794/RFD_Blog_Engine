@@ -167,6 +167,7 @@ SAMPLE_BODY = """<p>Federal TCPA hours are 8 a.m. to 9 p.m. at the called party'
 <blockquote class="wp-block-quote"><p>Check the called party's time, not yours.</p></blockquote>
 <pre class="wp-block-code"><code>if not within_window(state, now_local):
     skip(lead)</code></pre>
+<p><a class="rfd-btn rfd-btn--primary" href="#">Download the state table</a> <a class="rfd-tag" href="#">tcpa</a></p>
 <p>Inline <code>within_window</code> is the whole function, and <kbd>Ctrl</kbd> + <kbd>F</kbd> finds it.</p>
 <figure class="wp-block-table"><table><thead><tr><th>State</th><th>From</th><th>To</th></tr></thead><tbody><tr><td>Florida</td><td>8 a.m.</td><td>8 p.m.</td></tr><tr><td>Texas</td><td>9 a.m. (Sun noon)</td><td>9 p.m.</td></tr></tbody></table></figure>"""
 

@@ -1,6 +1,6 @@
-# RFD Blog child theme (site kit v2.0.0)
+# RFD Blog child theme (site kit v2.0.1)
 
-`rfd-blog` is a Twenty Twenty-Five child theme on the RFD site kit v2.0.0: one look across all four doors.
+`rfd-blog` is a Twenty Twenty-Five child theme on the RFD site kit v2.0.1: one look across all four doors.
 Dark by default, light supported (kit toggle, `data-theme` on `<html>`), one accent, Inter / Sora /
 JetBrains Mono. The kit is vendored (copied, not linked) in `rfd-blog/assets/site-kit/` with
 `site-kit.lock` (sha256 per file, kit version, source commit in rfd62794/RFDGameStudio).

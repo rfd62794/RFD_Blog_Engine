@@ -6,7 +6,7 @@ Requires at least: 6.4
 Requires PHP: 8.0
 Text Domain: rfd-blog
 Author: Robert Dugger
-Description: Child theme on the RFD site kit v2.0.0: one look across all four doors (Consulting, Blog,
+Description: Child theme on the RFD site kit v2.0.1: one look across all four doors (Consulting, Blog,
 Arcade, Play). Dark by default, light supported, one accent, Inter / Sora / JetBrains Mono. All colours,
 spacing and type come from assets/site-kit/tokens.css; this file only bridges WordPress blocks to the kit
 and holds post-only parts. It contains no colour literals.

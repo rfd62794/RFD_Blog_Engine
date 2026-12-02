@@ -70,8 +70,8 @@ def check_lock() -> list[str]:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--write", action="store_true")
-    ap.add_argument("--version", default="2.0.0")
-    ap.add_argument("--commit", default="6c961855fd37d0b2fd009ff647145a9f7dd2daef")
+    ap.add_argument("--version", default="2.0.1")
+    ap.add_argument("--commit", default="3251558fe1edaa41d18c4871f57974bcb5cee6a0")
     args = ap.parse_args()
     if args.write:
         write_lock(args.version, args.commit)
