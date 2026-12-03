@@ -1,7 +1,7 @@
 /*
 Theme Name: RFD Blog
 Template: twentytwentyfive
-Version: 2.0.0
+Version: 2.0.1
 Requires at least: 6.4
 Requires PHP: 8.0
 Text Domain: rfd-blog
@@ -80,16 +80,38 @@ main.rfd-container > .rfd-hero { margin-top: 0; }
 .byline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rfd-space-3); color: var(--rfd-text-dim);
   font-size: var(--rfd-text-sm); }
 .byline > * { margin: 0; }
-.byline .wp-block-avatar img, .author-box .wp-block-avatar img { border-radius: var(--rfd-radius-pill); display: block; }
+.byline .wp-block-avatar img { border-radius: var(--rfd-radius-pill); display: block; }
 .rfd-post .wp-block-post-featured-image { margin: 0; }
 .rfd-post .wp-block-post-featured-image img { width: 100%; height: auto; border-radius: var(--rfd-radius-3); border: 1px solid var(--rfd-border); display: block; }
-.author-box { display: flex; align-items: flex-start; gap: var(--rfd-space-4); background: var(--rfd-surface);
-  border: 1px solid var(--rfd-border); border-radius: var(--rfd-radius-3); padding: var(--rfd-space-5); margin-top: var(--rfd-space-7); }
-.author-box > * { margin: 0; }
 .proof, .note { background: var(--rfd-surface-2); border: 1px solid var(--rfd-border); border-left: 4px solid var(--rfd-accent);
   border-radius: var(--rfd-radius-2); padding: var(--rfd-space-3) var(--rfd-space-4); }
 .note.what-changed, .proof.what-changed { border-left-color: var(--rfd-ok); }
 .note.what-changed strong, .proof.what-changed strong { color: var(--rfd-ok); }
+
+/* Meta text always takes a kit text role (the parent theme colours these blocks with its own muted grey). */
+.byline, .byline .wp-block-post-date, .byline .wp-block-post-time-to-read, .byline .wp-block-post-author-name,
+.byline .wp-block-comment-date, .byline .wp-block-comment-author-name, .rfd-card__meta .wp-block-post-date,
+.rfd-card__meta .wp-block-post-time-to-read { color: var(--rfd-text-dim); }
+.byline .wp-block-comment-author-name { color: var(--rfd-text); font-weight: var(--rfd-weight-semibold); }
+
+/* Card media placeholder (post without a featured image): a drawn shape in the kit media frame. */
+.rfd-card__media:empty::before { content: ""; width: 28%; height: 44%; border-radius: var(--rfd-radius-3);
+  background: currentColor; opacity: 0.25; }
+
+/* ---- Comments (kit cards and form classes) ---- */
+.rfd-comments { margin-top: var(--rfd-space-7); }
+.rfd-comments > * + * { margin-top: var(--rfd-space-5); }
+.rfd-comments .wp-block-comment-template { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--rfd-space-4); }
+.rfd-comments .wp-block-comment-template li { margin: 0; }
+.rfd-comments .wp-block-comment-template ol { list-style: none; padding-left: var(--rfd-space-5); margin-top: var(--rfd-space-4); }
+.rfd-comments .wp-block-comment-content { margin-top: var(--rfd-space-3); }
+.rfd-comments .wp-block-comment-reply-link a { font-size: var(--rfd-text-sm); }
+.rfd-comments .comment-form { display: grid; gap: var(--rfd-space-4); max-width: 36rem; }
+.rfd-comments .comment-form p { margin: 0; display: grid; gap: var(--rfd-space-1); }
+.rfd-comments .comment-form .comment-form-cookies-consent { display: flex; align-items: center; gap: var(--rfd-space-2); }
+.rfd-comments .comment-reply-title { font-family: var(--rfd-font-display); font-size: var(--rfd-text-xl); }
+.wp-block-comments-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--rfd-space-3); }
+.wp-block-comments-pagination-numbers { display: flex; gap: var(--rfd-space-2); }
 
 /* ---- Lane call to action: shown only when the body carries the matching lane class ---- */
 .lane-cta { display: none; margin-top: var(--rfd-space-7); }

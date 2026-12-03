@@ -35,17 +35,39 @@
 		</div>
 		<!-- /wp:group -->
 
-		<!-- wp:group {"className":"author-box"} -->
-		<div class="wp-block-group author-box">
-			<!-- wp:avatar {"size":64,"isLink":false} /-->
-			<!-- wp:group {"className":"rfd-stack"} -->
-			<div class="wp-block-group rfd-stack">
-				<!-- wp:post-author-name {"isLink":false,"level":3} /-->
-				<!-- wp:post-author-biography /-->
-			</div>
-			<!-- /wp:group -->
+		<!-- wp:comments {"className":"rfd-comments"} -->
+		<div class="wp-block-comments rfd-comments">
+			<!-- wp:comments-title {"level":2,"showPostTitle":false} /-->
+
+			<!-- wp:comment-template -->
+				<!-- wp:group {"className":"rfd-card"} -->
+				<div class="wp-block-group rfd-card">
+					<!-- wp:group {"className":"rfd-card__body"} -->
+					<div class="wp-block-group rfd-card__body">
+						<!-- wp:group {"className":"byline"} -->
+						<div class="wp-block-group byline">
+							<!-- wp:avatar {"size":32,"isLink":false} /-->
+							<!-- wp:comment-author-name {"isLink":false} /-->
+							<!-- wp:comment-date {"isLink":false} /-->
+						</div>
+						<!-- /wp:group -->
+						<!-- wp:comment-content /-->
+						<!-- wp:comment-reply-link /-->
+					</div>
+					<!-- /wp:group -->
+				</div>
+				<!-- /wp:group -->
+			<!-- /wp:comment-template -->
+
+			<!-- wp:comments-pagination {"layout":{"type":"flex","justifyContent":"space-between"}} -->
+				<!-- wp:comments-pagination-previous /-->
+				<!-- wp:comments-pagination-numbers /-->
+				<!-- wp:comments-pagination-next /-->
+			<!-- /wp:comments-pagination -->
+
+			<!-- wp:post-comments-form /-->
 		</div>
-		<!-- /wp:group -->
+		<!-- /wp:comments -->
 	</div>
 	<!-- /wp:group -->
 </main>

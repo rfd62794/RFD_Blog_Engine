@@ -11,6 +11,8 @@ JetBrains Mono. The kit is vendored (copied, not linked) in `rfd-blog/assets/sit
 - Static mock for screenshots (NOT a WordPress render): `uv run python theme/mock_render.py OUT_DIR`.
 - Tests: `uv run pytest tests/test_theme_build.py tests/test_theme_site_kit.py`.
 
+Theme version 2.0.1 (style.css header): bumped so WordPress treats the upload as a new version of the same slug.
+
 ## Requirements and cautions
 
 - WordPress 6.4 or newer (WP_HTML_Tag_Processor 6.2, script `strategy` 6.3, post-time-to-read 6.4); PHP 8.0 or newer.

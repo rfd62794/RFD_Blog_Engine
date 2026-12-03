@@ -70,6 +70,10 @@ function rfd_lane( string $category_slug ): ?string {
 		'games'             => 'building',
 		'agents-automation' => 'building',
 		'sessions'          => 'building',
+		// Category slugs the live blog uses today (WordPress slugifies the names).
+		'ai-automation'     => 'building',
+		'game-development'  => 'building',
+		'developer-life'    => 'building',
 	);
 	return $map[ $category_slug ] ?? null;
 }
@@ -104,7 +108,7 @@ function rfd_blog_lane_query_vars( array $query, $block, $page ): array {
 	}
 	$lane_categories = array(
 		'consulting' => array( 'contact-center', 'convoso', 'dnc-compliance', 'dialer-ops', 'sheets-automation' ),
-		'building'   => array( 'dev-notes', 'games', 'agents-automation', 'sessions' ),
+		'building'   => array( 'dev-notes', 'games', 'agents-automation', 'sessions', 'ai-automation', 'game-development', 'developer-life' ),
 	);
 	if ( isset( $lane_categories[ $lane ] ) ) {
 		$query['category_name'] = implode( ',', $lane_categories[ $lane ] );
@@ -273,3 +277,26 @@ function rfd_blog_render_header_part( string $html, array $block ): string {
 	}
 	return $processor->get_updated_html();
 }
+
+/**
+ * Comment form and comment pagination use the kit's form and button classes.
+ */
+add_filter( 'render_block_core/post-comments-form', 'rfd_blog_render_comment_form' );
+function rfd_blog_render_comment_form( string $html ): string {
+	$html = rfd_blog_add_classes( $html, array( 'tag_name' => 'textarea' ), array( 'rfd-textarea' ) );
+	$html = rfd_blog_add_classes( $html, array( 'tag_name' => 'label' ), array( 'rfd-label' ) );
+	$html = rfd_blog_add_classes( $html, array( 'tag_name' => 'input', 'class_name' => 'submit' ), array( 'rfd-btn', 'rfd-btn--primary' ) );
+	$html = rfd_blog_add_classes( $html, array( 'tag_name' => 'button', 'class_name' => 'wp-block-button__link' ), array( 'rfd-btn', 'rfd-btn--primary' ) );
+	$processor = new WP_HTML_Tag_Processor( $html );
+	while ( $processor->next_tag( 'input' ) ) {
+		$type = strtolower( (string) $processor->get_attribute( 'type' ) );
+		if ( in_array( $type, array( 'text', 'email', 'url' ), true ) ) {
+			$processor->add_class( 'rfd-input' );
+		}
+	}
+	return $processor->get_updated_html();
+}
+
+add_filter( 'render_block_core/comments-pagination-previous', 'rfd_blog_render_pagination_link' );
+add_filter( 'render_block_core/comments-pagination-next', 'rfd_blog_render_pagination_link' );
+add_filter( 'render_block_core/comments-pagination-numbers', 'rfd_blog_render_pagination_numbers' );

@@ -8,8 +8,8 @@
 ?>
 <!-- wp:group {"className":"lane-cta-inner","layout":{"type":"constrained"}} -->
 <div class="wp-block-group lane-cta-inner">
-	<!-- wp:heading {"level":3} -->
-	<h3 class="wp-block-heading">Play what I'm building</h3>
+	<!-- wp:heading {"level":2} -->
+	<h2 class="wp-block-heading">Play what I'm building</h2>
 	<!-- /wp:heading -->
 	<!-- wp:paragraph -->
 	<p>The arcade gets the experiments first — dev notes and session write-ups land here after.</p>

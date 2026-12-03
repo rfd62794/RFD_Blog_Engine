@@ -197,3 +197,50 @@ def test_mock_render_produces_pages(tmp_path):
     home = (tmp_path / "home-dark.html").read_text(encoding="utf-8")
     assert 'aria-current="page"' in home and "rfd-card--link" in home
     assert "data-rfd-nav" not in home
+
+
+def test_meta_text_colours_use_kit_tokens_only():
+    theme_json = json.loads((THEME / "theme.json").read_text(encoding="utf-8"))
+    blocks = theme_json["styles"]["blocks"]
+    for name in ("core/post-date", "core/post-author-name", "core/post-terms", "core/post-time-to-read"):
+        assert name in blocks, name
+    colours = re.findall(r'"text": "([^"]*)"', json.dumps(theme_json["styles"]))
+    assert colours and all(c.startswith("var(--rfd-") for c in colours), colours
+    css = (THEME / "style.css").read_text(encoding="utf-8")
+    for sel in (".byline .wp-block-post-date", ".byline .wp-block-post-author-name", ".rfd-card__meta .wp-block-post-date"):
+        assert sel in css
+    # the parent's muted-text slug (accent-4) must resolve to the kit's dim text role, never to a border colour
+    palette = {e["slug"]: e["color"] for e in theme_json["settings"]["color"]["palette"]}
+    assert palette["accent-4"] == "var(--rfd-text-dim)"
+    assert palette["accent-6"] == "var(--rfd-border)"
+
+
+def test_heading_order_card_titles_are_h2():
+    for t in ("home", "archive", "index", "search", "page-consulting", "page-building"):
+        text = (THEME / "templates" / f"{t}.html").read_text(encoding="utf-8")
+        assert '"level":2,"isLink":true,"className":"rfd-card__title"' in text, t
+        assert '"level":3,"isLink"' not in text, t
+    for f in (THEME / "patterns").glob("*.php"):
+        assert "<h3" not in f.read_text(encoding="utf-8")
+
+
+def test_single_has_comments_and_no_empty_author_box():
+    single = (THEME / "templates" / "single.html").read_text(encoding="utf-8")
+    assert "author-box" not in single and "post-author-biography" not in single
+    for block in ("wp:comments ", "wp:comment-template", "wp:comments-pagination ", "wp:post-comments-form"):
+        assert block in single, block
+    php = (THEME / "functions.php").read_text(encoding="utf-8")
+    assert "render_block_core/post-comments-form" in php and "rfd-textarea" in php
+
+
+def test_lane_map_covers_live_category_slugs():
+    php = (THEME / "functions.php").read_text(encoding="utf-8")
+    for slug in ("contact-center", "ai-automation", "game-development", "developer-life"):
+        assert f"'{slug}'" in php
+
+
+def test_media_placeholder_and_aria_hidden():
+    css = (THEME / "style.css").read_text(encoding="utf-8")
+    assert ".rfd-card__media:empty" in css
+    home = (THEME / "templates" / "home.html").read_text(encoding="utf-8")
+    assert 'rfd-card__media" aria-hidden="true"' in home

@@ -25,7 +25,7 @@ POSTS = [
     ("9,778 Commits in 36 Days. Half of Them Were the Queue Talking to Itself.", "AI &amp; Automation", "agents-automation", "building",
      "My agent harness made 9,778 commits in 36 days. About half were the queue moving its own files.", "December 1, 2026"),
     ("Designing a Game With AI as the Builder and Me as the Captain", "Game Development", "games", "building",
-     "I set the design for my fish game, an AI agent priced it against the code, and six days later the plan had changed.", "November 29, 2026"),
+     "I set the design for my fish game, an AI agent priced it against the code, and six days later the plan had changed.", "November 29, 2026", "noimg"),
     ("How to Enforce TCPA Calling Hours by State in Your Dialer", "Contact Center", "contact-center", "consulting",
      "Federal TCPA hours are 8 a.m. to 9 p.m. at the called party's location. Florida is 8 to 8 with a cap.", "November 24, 2026"),
 ]
@@ -116,6 +116,8 @@ def render(node, ctx):
         return (f'<div class="wp-block-query-pagination-numbers"><span aria-current="page" class="page-numbers current {BTN}">1</span>'
                 f'<a class="page-numbers {BTN}" href="#">2</a><a class="page-numbers {BTN}" href="#">3</a></div>')
     if n == "post-featured-image":
+        if len(p) > 6 and p[6] == "noimg":
+            return ""  # WordPress renders nothing for a post without a featured image
         ar = a.get("aspectRatio", "16/9")
         return (f'<figure class="wp-block-post-featured-image"><img src="{img_svg(p[0])}" alt="" '
                 f'style="aspect-ratio:{ar};object-fit:cover;width:100%;"></figure>')
@@ -142,6 +144,32 @@ def render(node, ctx):
         return '<div class="wp-block-post-author-biography">Contact-center automation engineer. Builds games and agents on the side.</div>'
     if n == "post-content":
         return f'<div class="entry-content wp-block-post-content {a.get("className", "")}">{SAMPLE_BODY}</div>'
+    if n == "comments":
+        return f'<div class="wp-block-comments {a.get("className", "")}">{render_inner(node, ctx)}</div>'
+    if n == "comments-title":
+        return '<h2 class="wp-block-comments-title">2 responses</h2>'
+    if n == "comment-template":
+        return '<ol class="wp-block-comment-template">' + "".join(f'<li class="comment">{render_inner(node, ctx)}</li>' for _ in range(2)) + "</ol>"
+    if n == "comment-author-name":
+        return '<div class="wp-block-comment-author-name">Sam Reader</div>'
+    if n == "comment-date":
+        return '<div class="wp-block-comment-date"><time>November 25, 2026</time></div>'
+    if n == "comment-content":
+        return '<div class="wp-block-comment-content"><p>Useful table. Does it cover the cell-phone area code mismatch?</p></div>'
+    if n == "comment-reply-link":
+        return '<div class="reply wp-block-comment-reply-link"><a rel="nofollow" class="comment-reply-link" href="#">Reply</a></div>'
+    if n == "comments-pagination":
+        return f'<nav class="wp-block-comments-pagination is-layout-flex">{render_inner(node, ctx)}</nav>'
+    if n in ("comments-pagination-previous", "comments-pagination-next"):
+        return f'<a href="#" class="wp-block-comments-pagination-{n.split("-")[-1]} {BTN}">{"Older" if "previous" in n else "Newer"} comments</a>'
+    if n == "comments-pagination-numbers":
+        return f'<div class="wp-block-comments-pagination-numbers"><span aria-current="page" class="page-numbers current">1</span><a class="page-numbers {BTN}" href="#">2</a></div>'
+    if n == "post-comments-form":
+        return ('<div class="comment-respond wp-block-post-comments-form"><h3 class="comment-reply-title">Leave a Reply</h3><form class="comment-form">'
+                '<p class="comment-form-comment"><label class="rfd-label" for="c">Comment</label><textarea class="rfd-textarea" id="c" rows="4"></textarea></p>'
+                '<p class="comment-form-author"><label class="rfd-label" for="a">Name</label><input class="rfd-input" id="a" type="text"></p>'
+                '<p class="comment-form-email"><label class="rfd-label" for="e">Email</label><input class="rfd-input" id="e" type="email"></p>'
+                '<p class="form-submit"><input class="submit rfd-btn rfd-btn--primary" type="submit" value="Post Comment"></p></form></div>')
     if n == "query-title":
         t = {"archive": "Contact Center", "search": "Search results for: dialer"}.get(a.get("type"), "Archive")
         return f'<h1 class="wp-block-query-title">{t}</h1>'

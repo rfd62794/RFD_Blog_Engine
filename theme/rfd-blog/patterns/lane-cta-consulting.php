@@ -8,8 +8,8 @@
 ?>
 <!-- wp:group {"className":"lane-cta-inner","layout":{"type":"constrained"}} -->
 <div class="wp-block-group lane-cta-inner">
-	<!-- wp:heading {"level":3} -->
-	<h3 class="wp-block-heading">Talk to Robert about your contact center</h3>
+	<!-- wp:heading {"level":2} -->
+	<h2 class="wp-block-heading">Talk to Robert about your contact center</h2>
 	<!-- /wp:heading -->
 	<!-- wp:paragraph -->
 	<p>Convoso, dialer ops, DNC compliance, and the spreadsheets holding it all together — this is the day job.</p>

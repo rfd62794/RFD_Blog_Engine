@@ -96,7 +96,7 @@ def test_style_css_child_header_and_kit_bridge():
     css = (THEME_DIR / "style.css").read_text(encoding="utf-8")
     assert "Theme Name: RFD Blog" in css
     assert "Template: twentytwentyfive" in css
-    assert "Version: 2.0.0" in css
+    assert "Version: 2.0.1" in css
     # Dark-only and lane colours are gone: the kit owns themes and the single accent.
     assert "color-scheme: dark" not in css
     assert "--lane-" not in css

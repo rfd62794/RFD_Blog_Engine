@@ -8,24 +8,96 @@
 			"defaultGradients": false,
 			"defaultDuotone": false,
 			"palette": [
-				{ "slug": "bg", "name": "Background", "color": "var(--rfd-bg)" },
-				{ "slug": "surface", "name": "Surface", "color": "var(--rfd-surface)" },
-				{ "slug": "surface-2", "name": "Surface raised", "color": "var(--rfd-surface-2)" },
-				{ "slug": "text", "name": "Text", "color": "var(--rfd-text)" },
-				{ "slug": "text-dim", "name": "Text dim", "color": "var(--rfd-text-dim)" },
-				{ "slug": "border", "name": "Border", "color": "var(--rfd-border)" },
-				{ "slug": "accent", "name": "Accent", "color": "var(--rfd-accent)" },
-				{ "slug": "accent-soft", "name": "Accent soft", "color": "var(--rfd-accent-soft)" },
-				{ "slug": "ok", "name": "OK", "color": "var(--rfd-ok)" },
-				{ "slug": "base", "name": "Base (parent alias)", "color": "var(--rfd-bg)" },
-				{ "slug": "base-2", "name": "Base 2 (parent alias)", "color": "var(--rfd-surface)" },
-				{ "slug": "contrast", "name": "Contrast (parent alias)", "color": "var(--rfd-text)" },
-				{ "slug": "accent-1", "name": "Accent 1 (parent alias)", "color": "var(--rfd-accent)" },
-				{ "slug": "accent-2", "name": "Accent 2 (parent alias)", "color": "var(--rfd-accent-strong)" },
-				{ "slug": "accent-3", "name": "Accent 3 (parent alias)", "color": "var(--rfd-text-dim)" },
-				{ "slug": "accent-4", "name": "Accent 4 (parent alias)", "color": "var(--rfd-border)" },
-				{ "slug": "accent-5", "name": "Accent 5 (parent alias)", "color": "var(--rfd-surface-2)" },
-				{ "slug": "accent-6", "name": "Accent 6 (parent alias)", "color": "var(--rfd-border-strong)" }
+				{
+					"slug": "bg",
+					"name": "Background",
+					"color": "var(--rfd-bg)"
+				},
+				{
+					"slug": "surface",
+					"name": "Surface",
+					"color": "var(--rfd-surface)"
+				},
+				{
+					"slug": "surface-2",
+					"name": "Surface raised",
+					"color": "var(--rfd-surface-2)"
+				},
+				{
+					"slug": "text",
+					"name": "Text",
+					"color": "var(--rfd-text)"
+				},
+				{
+					"slug": "text-dim",
+					"name": "Text dim",
+					"color": "var(--rfd-text-dim)"
+				},
+				{
+					"slug": "border",
+					"name": "Border",
+					"color": "var(--rfd-border)"
+				},
+				{
+					"slug": "accent",
+					"name": "Accent",
+					"color": "var(--rfd-accent)"
+				},
+				{
+					"slug": "accent-soft",
+					"name": "Accent soft",
+					"color": "var(--rfd-accent-soft)"
+				},
+				{
+					"slug": "ok",
+					"name": "OK",
+					"color": "var(--rfd-ok)"
+				},
+				{
+					"slug": "base",
+					"name": "Base (parent alias)",
+					"color": "var(--rfd-bg)"
+				},
+				{
+					"slug": "base-2",
+					"name": "Base 2 (parent alias)",
+					"color": "var(--rfd-surface)"
+				},
+				{
+					"slug": "contrast",
+					"name": "Contrast (parent alias)",
+					"color": "var(--rfd-text)"
+				},
+				{
+					"slug": "accent-1",
+					"name": "Accent 1 (parent alias)",
+					"color": "var(--rfd-accent)"
+				},
+				{
+					"slug": "accent-2",
+					"name": "Accent 2 (parent alias)",
+					"color": "var(--rfd-accent-strong)"
+				},
+				{
+					"slug": "accent-3",
+					"name": "Accent 3 (parent alias)",
+					"color": "var(--rfd-accent)"
+				},
+				{
+					"slug": "accent-4",
+					"name": "Accent 4 (parent alias)",
+					"color": "var(--rfd-text-dim)"
+				},
+				{
+					"slug": "accent-5",
+					"name": "Accent 5 (parent alias)",
+					"color": "var(--rfd-surface-2)"
+				},
+				{
+					"slug": "accent-6",
+					"name": "Accent 6 (parent alias)",
+					"color": "var(--rfd-border)"
+				}
 			]
 		},
 		"layout": {
@@ -33,7 +105,11 @@
 			"wideSize": "1080px"
 		},
 		"spacing": {
-			"units": [ "px", "rem", "%" ]
+			"units": [
+				"px",
+				"rem",
+				"%"
+			]
 		},
 		"typography": {
 			"fluid": false,
@@ -48,21 +124,27 @@
 							"fontWeight": "400",
 							"fontStyle": "normal",
 							"fontDisplay": "swap",
-							"src": [ "file:./assets/site-kit/fonts/inter-latin-400-normal.woff2" ]
+							"src": [
+								"file:./assets/site-kit/fonts/inter-latin-400-normal.woff2"
+							]
 						},
 						{
 							"fontFamily": "Inter",
 							"fontWeight": "600",
 							"fontStyle": "normal",
 							"fontDisplay": "swap",
-							"src": [ "file:./assets/site-kit/fonts/inter-latin-600-normal.woff2" ]
+							"src": [
+								"file:./assets/site-kit/fonts/inter-latin-600-normal.woff2"
+							]
 						},
 						{
 							"fontFamily": "Inter",
 							"fontWeight": "800",
 							"fontStyle": "normal",
 							"fontDisplay": "swap",
-							"src": [ "file:./assets/site-kit/fonts/inter-latin-800-normal.woff2" ]
+							"src": [
+								"file:./assets/site-kit/fonts/inter-latin-800-normal.woff2"
+							]
 						}
 					]
 				},
@@ -76,7 +158,9 @@
 							"fontWeight": "700",
 							"fontStyle": "normal",
 							"fontDisplay": "swap",
-							"src": [ "file:./assets/site-kit/fonts/sora-latin-700-normal.woff2" ]
+							"src": [
+								"file:./assets/site-kit/fonts/sora-latin-700-normal.woff2"
+							]
 						}
 					]
 				},
@@ -90,7 +174,9 @@
 							"fontWeight": "400",
 							"fontStyle": "normal",
 							"fontDisplay": "swap",
-							"src": [ "file:./assets/site-kit/fonts/jetbrains-mono-latin-400-normal.woff2" ]
+							"src": [
+								"file:./assets/site-kit/fonts/jetbrains-mono-latin-400-normal.woff2"
+							]
 						}
 					]
 				},
@@ -123,11 +209,19 @@
 		},
 		"elements": {
 			"link": {
-				"color": { "text": "var(--rfd-link)" },
-				":hover": { "color": { "text": "var(--rfd-accent-strong)" } }
+				"color": {
+					"text": "var(--rfd-link)"
+				},
+				":hover": {
+					"color": {
+						"text": "var(--rfd-accent-strong)"
+					}
+				}
 			},
 			"heading": {
-				"color": { "text": "var(--rfd-text)" },
+				"color": {
+					"text": "var(--rfd-text)"
+				},
 				"typography": {
 					"fontFamily": "var(--wp--preset--font-family--sora)",
 					"fontWeight": "700",
@@ -140,8 +234,65 @@
 				}
 			},
 			"button": {
-				"color": { "background": "var(--rfd-accent)", "text": "var(--rfd-accent-ink)" },
-				"typography": { "fontFamily": "var(--wp--preset--font-family--inter)", "fontWeight": "600" }
+				"color": {
+					"background": "var(--rfd-accent)",
+					"text": "var(--rfd-accent-ink)"
+				},
+				"typography": {
+					"fontFamily": "var(--wp--preset--font-family--inter)",
+					"fontWeight": "600"
+				}
+			}
+		},
+		"blocks": {
+			"core/post-date": {
+				"color": {
+					"text": "var(--rfd-text-dim)"
+				}
+			},
+			"core/post-author-name": {
+				"color": {
+					"text": "var(--rfd-text-dim)"
+				}
+			},
+			"core/post-time-to-read": {
+				"color": {
+					"text": "var(--rfd-text-dim)"
+				}
+			},
+			"core/post-author-biography": {
+				"color": {
+					"text": "var(--rfd-text-dim)"
+				}
+			},
+			"core/post-terms": {
+				"elements": {
+					"link": {
+						"color": {
+							"text": "var(--rfd-text-dim)"
+						}
+					}
+				}
+			},
+			"core/post-excerpt": {
+				"color": {
+					"text": "var(--rfd-text-dim)"
+				}
+			},
+			"core/comment-date": {
+				"color": {
+					"text": "var(--rfd-text-dim)"
+				}
+			},
+			"core/comment-author-name": {
+				"color": {
+					"text": "var(--rfd-text)"
+				}
+			},
+			"core/comments-title": {
+				"color": {
+					"text": "var(--rfd-text)"
+				}
 			}
 		}
 	}
