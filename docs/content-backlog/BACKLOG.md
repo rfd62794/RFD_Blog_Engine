@@ -94,7 +94,7 @@ Lead with 1, then 5, 2, 3, 7, 4, 6, 8. Posts 1 and 5 are the strongest because t
 | 29 | `drafts/wordpress-bulk-update-meta-tags-categories.md` | draft (fact-checked 2026-10-08), live apply unconfirmed |
 
 
-## November 2026 drafts (29 posts)
+## November 2026 drafts (27 posts)
 
 Added 2026-11-04 to refill the queue after the last scheduled post went out Nov 1. Mined from Robert's public repos (RFDRepoMan, ClineMCP, OpenAgentMCP, RFD_Logging, VoidDrift, RFDGameStudio, DuggerBot), the tcpa-hours library, the arcade and site, and his own account of recent work. Each file's `source:` front matter names where its claims come from. Same guardrails as above: no employer, client or employer-tool names. A 30th post, on removing a secret from git history, is held back until the related key rotation is done.
 
@@ -105,7 +105,6 @@ Added 2026-11-04 to refill the queue after the last scheduled post went out Nov 
 | `drafts/area-code-is-not-a-time-zone.md` | An area code is not a time zone | client | draft, needs Robert's read |
 | `drafts/bevy-b0001-query-conflict.md` | Bevy B0001 query conflict: why it only crashed on my phone, and the fix | client | draft, needs Robert's read |
 | `drafts/bevy-too-many-systems-e0277.md` | Bevy add_systems error E0277 with too many systems: the 20-tuple limit | client | draft, needs Robert's read |
-| `drafts/can-i-call-this-lead-right-now.md` | Can I call this lead right now? How to check TCPA calling hours by state | client | draft, has a note for Robert to settle first (content guard blocks it until cleared) |
 | `drafts/change-commit-author-history.md` | How to change the author name and email on old git commits | client | draft, needs Robert's read |
 | `drafts/check-the-portal-sdk-yourself.md` | I was wrong about Y8's game SDK. Check a portal's dashboard before you plan around it. | dev | draft, has a note for Robert to settle first (content guard blocks it until cleared) |
 | `drafts/clean-public-copy-of-private-repo.md` | How to publish a clean public copy of a private repo | client | draft, needs Robert's read |
@@ -124,7 +123,6 @@ Added 2026-11-04 to refill the queue after the last scheduled post went out Nov 
 | `drafts/share-code-after-second-user.md` | Don't extract shared code until a second project uses it | dev | draft, needs Robert's read |
 | `drafts/text-invisible-on-mali-gpu.md` | My game's text was invisible on one phone, so every screen became egui | dev | draft, needs Robert's read |
 | `drafts/the-tool-became-the-project.md` | At 160,000 lines, my agent harness became the project | dev | draft, needs Robert's read |
-| `drafts/three-runtimes-retired.md` | I designed my games to run in three languages. Then I retired the idea. | dev | draft, needs Robert's read |
 | `drafts/train-the-harness-not-the-model.md` | Train the harness, not the model | dev | draft, has a note for Robert to settle first (content guard blocks it until cleared) |
 | `drafts/wasm-game-itch-iframe-sizing.md` | How to size a Rust WASM game for an itch.io embed (and make fullscreen work) | client | draft, needs Robert's read |
 | `drafts/why-i-priced-it-at-4-99.md` | Why I priced my mobile idle game at $4.99 with no ads | dev | draft, has a note for Robert to settle first (content guard blocks it until cleared) |
