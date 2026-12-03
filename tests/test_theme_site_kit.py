@@ -235,8 +235,9 @@ def test_single_has_comments_and_no_empty_author_box():
 
 def test_lane_map_covers_live_category_slugs():
     php = (THEME / "functions.php").read_text(encoding="utf-8")
-    for slug in ("contact-center", "ai-automation", "game-development", "developer-life"):
+    for slug in ("contact-center", "business-consulting", "ai-automation", "game-development", "developer-life"):
         assert f"'{slug}'" in php
+    assert "'uncategorized'  " not in php and "'uncategorized' =>" not in php  # no CTA for uncategorized
 
 
 def test_media_placeholder_and_aria_hidden():

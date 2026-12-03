@@ -66,11 +66,14 @@ function rfd_lane( string $category_slug ): ?string {
 		'dnc-compliance'    => 'consulting',
 		'dialer-ops'        => 'consulting',
 		'sheets-automation' => 'consulting',
+		'business-consulting' => 'consulting',
 		'dev-notes'         => 'building',
 		'games'             => 'building',
 		'agents-automation' => 'building',
 		'sessions'          => 'building',
-		// Category slugs the live blog uses today (WordPress slugifies the names).
+		// Live category slugs (confirmed from the public REST API 2026-12-02): ai-automation, business-consulting,
+		// contact-center, developer-life, game-development, uncategorized. 'uncategorized' is deliberately NOT mapped:
+		// those posts get no lane call to action.
 		'ai-automation'     => 'building',
 		'game-development'  => 'building',
 		'developer-life'    => 'building',
@@ -107,7 +110,7 @@ function rfd_blog_lane_query_vars( array $query, $block, $page ): array {
 		return $query;
 	}
 	$lane_categories = array(
-		'consulting' => array( 'contact-center', 'convoso', 'dnc-compliance', 'dialer-ops', 'sheets-automation' ),
+		'consulting' => array( 'contact-center', 'convoso', 'dnc-compliance', 'dialer-ops', 'sheets-automation', 'business-consulting' ),
 		'building'   => array( 'dev-notes', 'games', 'agents-automation', 'sessions', 'ai-automation', 'game-development', 'developer-life' ),
 	);
 	if ( isset( $lane_categories[ $lane ] ) ) {
