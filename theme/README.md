@@ -1,34 +1,39 @@
-# RFD Blog child theme
+# RFD Blog child theme (site kit v2.0.1)
 
-`rfd-blog` is a Twenty Twenty-Five child theme that carries the RFD IT
-Services / RFD Arcade token system onto the blog: the office tokens, OS-driven
-dark mode, and lane-coloured post cards (blue for consulting, cyan for
-building).
+`rfd-blog` is a Twenty Twenty-Five child theme on the RFD site kit v2.0.1: one look across all four doors.
+Dark by default, light supported (kit toggle, `data-theme` on `<html>`), one accent, Inter / Sora /
+JetBrains Mono. The kit is vendored (copied, not linked) in `rfd-blog/assets/site-kit/` with
+`site-kit.lock` (sha256 per file, kit version, source commit in rfd62794/RFDGameStudio).
 
-Build the zip with `uv run python theme/build.py` — it reports which font
-files under `rfd-blog/assets/fonts/` are still missing, then writes
-`theme/dist/rfd-blog.zip`.
+- Build the zip: `uv run python theme/build.py` writes `theme/dist/rfd-blog.zip` (untracked, never commit it)
+  and prints its sha256. The zip is deterministic.
+- Check or regenerate the lock: `uv run python theme/site_kit_lock.py` (verify) or `--write --version X --commit SHA`.
+- Static mock for screenshots (NOT a WordPress render): `uv run python theme/mock_render.py OUT_DIR`.
+- Tests: `uv run pytest tests/test_theme_build.py tests/test_theme_site_kit.py`.
+
+Theme version 2.0.1 (style.css header): bumped so WordPress treats the upload as a new version of the same slug.
+
+## Requirements and cautions
+
+- WordPress 6.4 or newer (WP_HTML_Tag_Processor 6.2, script `strategy` 6.3, post-time-to-read 6.4); PHP 8.0 or newer.
+- Do NOT edit or save the header or footer template parts in the Site Editor. A saved copy lives in the database and
+  overrides the theme file; users without `unfiltered_html` get the inline svg and button stripped by kses; the
+  door-nav `aria-current` marker would be lost. If it happens: Appearance > Editor > Patterns/Template parts >
+  "Clear customizations" restores the theme file.
+- theme.json re-declares the parent's (Twenty Twenty-Five) palette slugs (base, base-2, contrast, accent-1..6) and font
+  slugs (manrope, fira-code) as aliases of kit tokens and stacks, so parent styles follow the kit. Do not remove them.
 
 ## Install checklist (Robert)
 
-1. Download or build `rfd-blog.zip` (`uv run python theme/build.py` →
-   `theme/dist/rfd-blog.zip`).
-2. WordPress admin → Appearance → Themes → Add New → Upload Theme → choose the
-   zip.
-3. Activate "RFD Blog" (Twenty Twenty-Five must be installed as its parent).
-4. Appearance → Editor → Navigation: set up the header menu (Consulting ·
-   Blog · Arcade · About · Contact, with Contact as the primary button).
-5. Settings → Permalinks → Post name.
-6. Posts → Categories: create the nine lane categories with matching slugs —
-   Consulting: `contact-center`, `convoso`, `dnc-compliance`, `dialer-ops`,
-   `sheets-automation`; Building: `dev-notes`, `games`, `agents-automation`,
-   `sessions`.
-7. Settings → Reading → front page displays the `home` template.
-8. Upload the Inter and JetBrains Mono font files into
-   `wp-content/themes/rfd-blog/assets/fonts/`
-   (`inter-latin-400-normal.woff2`, `inter-latin-600-normal.woff2`,
-   `inter-latin-800-normal.woff2`, `jetbrains-mono-latin-400-normal.woff2`) —
-   or drop them into the repo's `assets/fonts/` before building the zip.
-9. Check light/dark mode follows the OS setting (`prefers-color-scheme`).
-10. Check the header and footer cross-links resolve to the office
-    (rfditservices.com) and the arcade (games.rfditservices.com).
+Before: export or back up the site (Tools > Export, host backup), and note the currently active theme so you
+can switch back.
+
+1. Build or download `rfd-blog.zip`, compare its sha256 with the PR.
+2. WordPress admin > Appearance > Themes > Add New > Upload Theme > the zip (replace the existing RFD Blog).
+3. Activate "RFD Blog" (Twenty Twenty-Five must be installed as the parent).
+4. Check home, a post, a category page, search, a 404 and the Consulting / Building lane pages, in dark and light
+   (toggle in the header), at desktop and phone width.
+5. Check the cross-links (Consulting, Arcade, Play, Contact) and that Site Kit analytics still reports.
+
+Rollback: keep the previous theme zip (re-upload it) or the old theme folder: uploading the same slug replaces the folder. Or activate Twenty Twenty-Five.
+Posts, URLs and plugins are untouched by a theme switch.

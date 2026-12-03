@@ -24,20 +24,25 @@ EXPECTED_THEME_FILES = [
     "templates/archive.html",
     "parts/header.html",
     "parts/footer.html",
+    "templates/search.html",
+    "templates/404.html",
+    "templates/page.html",
+    "templates/index.html",
     "patterns/lane-cta-consulting.php",
     "patterns/lane-cta-building.php",
 ]
 
 EXPECTED_PALETTE_SLUGS = {
-    "bg", "surface", "text", "muted", "line",
-    "accent", "accent-soft", "result",
-    "lane-consulting", "lane-building",
+    "bg", "surface", "surface-2", "text", "text-dim", "border",
+    "accent", "accent-soft", "ok",
 }
 
 EXPECTED_FONT_FILES = [
-    "assets/fonts/sora-latin-700-normal.woff2",
-    "assets/fonts/hanken-grotesk-latin-400-normal.woff2",
-    "assets/fonts/jetbrains-mono-latin-400-normal.woff2",
+    "assets/site-kit/fonts/inter-latin-400-normal.woff2",
+    "assets/site-kit/fonts/inter-latin-600-normal.woff2",
+    "assets/site-kit/fonts/inter-latin-800-normal.woff2",
+    "assets/site-kit/fonts/sora-latin-700-normal.woff2",
+    "assets/site-kit/fonts/jetbrains-mono-latin-400-normal.woff2",
 ]
 
 CONSULTING_SLUGS = [
@@ -71,41 +76,31 @@ def test_theme_json_valid_with_palette():
     assert EXPECTED_PALETTE_SLUGS <= slugs
 
 
-def test_theme_json_has_three_font_face_families():
-    # Arcade type system: Sora (display), Hanken Grotesk (body) and
-    # JetBrains Mono (code) are three distinct self-hosted families, not
-    # one sans family doubling as both display and body.
+def test_theme_json_has_kit_font_families():
+    # Kit type system: Inter (body), Sora (display), JetBrains Mono (labels, code); Hanken Grotesk is retired.
     theme_json = json.loads((THEME_DIR / "theme.json").read_text(encoding="utf-8"))
     families = theme_json["settings"]["typography"]["fontFamilies"]
-    with_faces = [f for f in families if f.get("fontFace")]
-    assert len(with_faces) == 3
-    srcs = [
-        src
-        for family in with_faces
-        for face in family["fontFace"]
-        for src in face["src"]
-    ]
-    assert all(src.startswith("file:./assets/fonts/") for src in srcs)
+    with_faces = {f["slug"] for f in families if f.get("fontFace")}
+    assert with_faces == {"inter", "sora", "jetbrains-mono"}
+    assert "hanken" not in json.dumps(theme_json).lower()
 
 
 def test_theme_json_layout_widths():
     theme_json = json.loads((THEME_DIR / "theme.json").read_text(encoding="utf-8"))
     layout = theme_json["settings"]["layout"]
-    assert layout["contentSize"] == "720px"
+    assert layout["contentSize"] == "1080px"
     assert layout["wideSize"] == "1080px"
 
 
-def test_style_css_child_header_and_tokens():
+def test_style_css_child_header_and_kit_bridge():
     css = (THEME_DIR / "style.css").read_text(encoding="utf-8")
     assert "Theme Name: RFD Blog" in css
     assert "Template: twentytwentyfive" in css
-    # Dark is the only mode (matches the arcade, which has no light variant),
-    # so the token block declares color-scheme: dark directly rather than
-    # gating a dark palette behind a prefers-color-scheme media query.
-    assert "color-scheme: dark" in css
-    assert "--lane-building" in css
-    assert "--lane-consulting" in css
-    assert ".arcade-card" in css
+    assert "Version: 2.0.1" in css
+    # Dark-only and lane colours are gone: the kit owns themes and the single accent.
+    assert "color-scheme: dark" not in css
+    assert "--lane-" not in css
+    assert ".arcade-card" not in css
 
 
 def test_functions_php_lane_map():
@@ -124,10 +119,9 @@ def test_functions_php_lane_map():
 def test_build_succeeds_with_fonts_present():
     result = run_build()
     assert result.returncode == 0, result.stderr
-    # Sora, Hanken Grotesk and JetBrains Mono are now committed under
-    # assets/fonts/ (arcade palette pass), so the build must report all
-    # fonts present rather than listing any as missing.
+    # Inter, Sora and JetBrains Mono are committed under assets/site-kit/fonts/.
     assert "All font files present." in result.stdout
+    assert "sha256 " in result.stdout
     for font in EXPECTED_FONT_FILES:
         assert (THEME_DIR / font).is_file(), f"missing committed font: {font}"
 
