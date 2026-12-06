@@ -96,11 +96,41 @@ def test_style_css_child_header_and_kit_bridge():
     css = (THEME_DIR / "style.css").read_text(encoding="utf-8")
     assert "Theme Name: RFD Blog" in css
     assert "Template: twentytwentyfive" in css
-    assert "Version: 2.0.1" in css
+    assert "Version: 2.0.2" in css
     # Dark-only and lane colours are gone: the kit owns themes and the single accent.
     assert "color-scheme: dark" not in css
     assert "--lane-" not in css
     assert ".arcade-card" not in css
+
+
+def test_footer_links_point_at_existing_destinations():
+    # From fix/dead-links (c66ab91) and theme/play-door (2bcac9b): the destinations below answered on
+    # 2026-11-28/29 and match the consulting site's own footer (data/footer.yaml); the old ones did not.
+    html = (THEME_DIR / "parts" / "footer.html").read_text(encoding="utf-8")
+    for url in (
+        "https://rfditservices.com/projects/#case-studies",
+        "https://games.rfditservices.com/studio/",
+        "https://dev.to/robert_floyddugger_6f9a4",
+        "https://www.linkedin.com/in/rfd0627/",
+        "https://play.rfditservices.com/",
+    ):
+        assert f'href="{url}"' in html
+    for dead in (
+        'href="https://rfditservices.com/case-studies"',
+        "studio.rfditservices.com",
+        'href="https://dev.to/rfd"',
+        "linkedin.com/in/robert-dugger",
+    ):
+        assert dead not in html
+
+
+def test_no_dead_links_anywhere_in_theme():
+    for path in THEME_DIR.rglob("*"):
+        if not path.is_file() or path.suffix not in (".html", ".php", ".css", ".json"):
+            continue
+        text = path.read_text(encoding="utf-8")
+        for dead in ('dev.to/rfd"', '/case-studies"', "in/robert-dugger", "studio.rfditservices.com"):
+            assert dead not in text, f"{dead} in {path.relative_to(THEME_DIR)}"
 
 
 def test_functions_php_lane_map():

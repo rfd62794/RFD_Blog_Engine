@@ -1,18 +1,51 @@
 /*
 Theme Name: RFD Blog
 Template: twentytwentyfive
-Version: 2.0.1
+Version: 2.0.2
 Requires at least: 6.4
 Requires PHP: 8.0
 Text Domain: rfd-blog
 Author: Robert Dugger
 Description: Child theme on the RFD site kit v2.0.1: one look across all four doors (Consulting, Blog,
-Arcade, Play). Dark by default, light supported, one accent, Inter / Sora / JetBrains Mono. All colours,
-spacing and type come from assets/site-kit/tokens.css; this file only bridges WordPress blocks to the kit
-and holds post-only parts. It contains no colour literals.
+Arcade, Play). Dark by default, light supported, one accent (Emerald, from the shared site-tokens.css),
+Inter / Sora / JetBrains Mono. All colours, spacing and type come from assets/site-kit/tokens.css and the
+shared https://rfditservices.com/site-tokens.css; this file only bridges WordPress blocks to the kit and
+holds post-only parts. It contains no colour literals.
 */
 
-/* Load order (functions.php): tokens, fonts, components, doors, then this file. */
+/* Load order (functions.php): tokens, fonts, components, doors, the shared site-tokens.css, then this file. */
+
+/* ---- Emerald accent (four doors, theme unification approved 2026-12-03) ----
+   https://rfditservices.com/site-tokens.css (rfd62794/RFD_IT_Services_Site static/site-tokens.css) carries the
+   Emerald accent until the kit's own Emerald release (v3.0.0) is vendored here. It defines only --site-* and
+   --nav-* tokens, so the kit's accent roles are pointed at them here, with the same role choices as the Arcade
+   door (static/css/arcade.css there): hover uses the dim pair, ink is the page background colour.
+   Declared on <body>, not <html>, so each role can fall back to the kit's own value (stashed on <html> as
+   --blog-kit-*) when site-tokens.css does not load: the page then keeps the kit blue instead of losing its accent.
+   The WordPress presets that point at the accent roles are re-declared on <body> for the same reason (core
+   declares them on :root, where the kit blue would otherwise be resolved). When the kit v3.0.0 is vendored,
+   delete this block. */
+:root {
+  --blog-kit-accent: var(--rfd-accent);
+  --blog-kit-accent-strong: var(--rfd-accent-strong);
+  --blog-kit-accent-soft: var(--rfd-accent-soft);
+  --blog-kit-accent-ink: var(--rfd-accent-ink);
+  --blog-kit-link: var(--rfd-link);
+  --blog-kit-focus: var(--rfd-focus);
+}
+body.rfd-base {
+  --rfd-accent: var(--nav-accent, var(--blog-kit-accent));
+  --rfd-accent-strong: var(--nav-accent-dim, var(--blog-kit-accent-strong));
+  --rfd-accent-soft: var(--nav-accent-bg, var(--blog-kit-accent-soft));
+  --rfd-accent-ink: var(--site-accent-ink, var(--blog-kit-accent-ink));
+  --rfd-link: var(--nav-accent, var(--blog-kit-link));
+  --rfd-focus: var(--nav-accent, var(--blog-kit-focus));
+  --wp--preset--color--accent: var(--rfd-accent);
+  --wp--preset--color--accent-soft: var(--rfd-accent-soft);
+  --wp--preset--color--accent-1: var(--rfd-accent);
+  --wp--preset--color--accent-2: var(--rfd-accent-strong);
+  --wp--preset--color--accent-3: var(--rfd-accent);
+}
 
 /* ---- Neutralise Twenty Twenty-Five / core layout spacing (kit components own spacing) ---- */
 .wp-site-blocks { padding: 0; }

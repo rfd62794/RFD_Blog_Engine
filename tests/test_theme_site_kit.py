@@ -138,6 +138,51 @@ def test_functions_php_wires_kit_in_order():
     assert "strategy" in php  # toggle script is deferred
 
 
+SITE_TOKENS_URL = "https://rfditservices.com/site-tokens.css"
+
+
+def test_functions_php_loads_site_tokens_after_kit_before_style():
+    # docs/four-doors.md (site repo, Theme unification 2026-12-03): every door loads the shared
+    # site-tokens.css after the kit.
+    php = (THEME / "functions.php").read_text(encoding="utf-8")
+    assert f"'{SITE_TOKENS_URL}'" in php
+    enqueue = php.index("'rfd-site-tokens', RFD_BLOG_SITE_TOKENS_URL, array( $previous )")
+    assert php.index("'doors'") < enqueue < php.index("get_stylesheet_uri()")
+    assert "$previous = 'rfd-site-tokens';" in php
+
+
+def test_style_css_maps_kit_accent_onto_site_tokens_with_kit_fallback():
+    css = (THEME / "style.css").read_text(encoding="utf-8")
+    want = {
+        "--rfd-accent": "var(--nav-accent, var(--blog-kit-accent))",
+        "--rfd-accent-strong": "var(--nav-accent-dim, var(--blog-kit-accent-strong))",
+        "--rfd-accent-soft": "var(--nav-accent-bg, var(--blog-kit-accent-soft))",
+        "--rfd-accent-ink": "var(--site-accent-ink, var(--blog-kit-accent-ink))",
+        "--rfd-link": "var(--nav-accent, var(--blog-kit-link))",
+        "--rfd-focus": "var(--nav-accent, var(--blog-kit-focus))",
+    }
+    body = css[css.index("body.rfd-base {"):]
+    body = body[: body.index("}")]
+    for role, value in want.items():
+        assert f"{role}: {value};" in body, role
+        stash = value.rsplit("var(", 1)[1].rstrip(")")
+        assert f"{stash}: var({role});" in css, stash
+    # every WordPress preset that names an accent role is re-declared where the mapping applies
+    theme_json = json.loads((THEME / "theme.json").read_text(encoding="utf-8"))
+    for entry in theme_json["settings"]["color"]["palette"]:
+        if entry["color"].startswith("var(--rfd-accent"):
+            assert f"--wp--preset--color--{entry['slug']}: {entry['color']};" in body, entry["slug"]
+
+
+def test_mock_render_links_site_tokens_after_kit(tmp_path):
+    import os, subprocess as sp, sys
+    env = {k: v for k, v in os.environ.items() if k != "RFD_SITE_TOKENS"}
+    r = sp.run([sys.executable, str(REPO_ROOT / "theme" / "mock_render.py"), str(tmp_path), "dark"], capture_output=True, text=True, env=env)
+    assert r.returncode == 0, r.stderr
+    home = (tmp_path / "home-dark.html").read_text(encoding="utf-8")
+    assert home.index("site-kit/doors.css") < home.index(SITE_TOKENS_URL) < home.index("/style.css")
+
+
 def _kit_classes() -> set[str]:
     css = "".join(p.read_text(encoding="utf-8") for p in KIT.glob("*.css"))
     return set(re.findall(r"\.(rfd-[a-z0-9_-]+)", css))

@@ -4,7 +4,8 @@
 WordPress is not available on this machine, so this is NOT a WordPress render. It parses the block
 templates and parts in theme/rfd-blog/, expands the dynamic blocks (query loop, post fields, categories,
 search, pagination, template parts) with sample content in the markup WordPress core produces, applies
-the same class additions functions.php makes, and links the vendored kit CSS plus style.css. What it
+the same class additions functions.php makes, and links the vendored kit CSS, the shared site-tokens.css
+(https://rfditservices.com/site-tokens.css, or a local copy named by RFD_SITE_TOKENS) and style.css. What it
 cannot show: WordPress global styles generated from theme.json, parent-theme CSS, core block CSS, real
 featured images, plugins. Treat it as a layout and look check only.
 
@@ -13,6 +14,7 @@ Writes OUT_DIR/{home,single,archive,search,404}-{dark,light}.html, linked to the
 """
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -208,12 +210,23 @@ PAGES = {
 }
 
 
+SITE_TOKENS_URL = "https://rfditservices.com/site-tokens.css"
+
+
+def site_tokens_href() -> str:
+    """The shared site-tokens.css, after the kit as functions.php enqueues it. RFD_SITE_TOKENS may name a local
+    copy (for example the site repo's static/site-tokens.css) so an offline mock shows the Emerald accent too."""
+    local = os.environ.get("RFD_SITE_TOKENS")
+    return f"file:///{Path(local).resolve().as_posix().lstrip('/')}" if local else SITE_TOKENS_URL
+
+
 def page(name, theme, out: Path):
     tpl, ctx = PAGES[name]
     body_cls = "rfd-base wp-singular" + (f" lane-{ctx.post[3]}" if ctx.post else "")
     body = render_file(THEME / "templates" / tpl, ctx)
     rel = Path(THEME).resolve().as_posix()
     css = "".join(f'<link rel="stylesheet" href="file:///{rel}/assets/site-kit/{c}.css">' for c in ("tokens", "fonts", "components", "doors"))
+    css += f'<link rel="stylesheet" href="{site_tokens_href()}">'
     html = (f'<!doctype html><html lang="en" data-theme="{theme}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">'
             f'<meta name="color-scheme" content="dark light"><title>MOCK {name}</title>{css}<link rel="stylesheet" href="file:///{rel}/style.css"></head>'
             f'<body class="{body_cls}"><div class="wp-site-blocks">{body}</div>'

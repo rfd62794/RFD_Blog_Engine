@@ -17,8 +17,14 @@ if ( ! defined( 'ABSPATH' ) ) {
 const RFD_BLOG_KIT_VERSION = '2.0.1';
 
 /**
+ * Shared site tokens for all four doors (Emerald accent), served by the consulting site.
+ */
+const RFD_BLOG_SITE_TOKENS_URL = 'https://rfditservices.com/site-tokens.css';
+
+/**
  * Enqueue order matters: parent Twenty Twenty-Five stylesheet, then the kit (tokens, fonts, components,
- * doors), then this theme's style.css last, so the kit wins ties with parent and core block styles.
+ * doors), then the shared site-tokens.css, then this theme's style.css last, so the kit wins ties with
+ * parent and core block styles.
  * The kit's theme toggle loads in the footer, deferred: without it (no JS) the theme follows the OS.
  */
 add_action( 'wp_enqueue_scripts', 'rfd_blog_enqueue_styles' );
@@ -37,6 +43,12 @@ function rfd_blog_enqueue_styles() {
 		wp_enqueue_style( $handle, $kit . $name . '.css', array( $previous ), RFD_BLOG_KIT_VERSION );
 		$previous = $handle;
 	}
+	// Shared four-doors tokens (Emerald, 2026-12-03 theme unification): the one deployed copy, loaded after the
+	// kit as every door does (rfd62794/RFD_IT_Services_Site docs/four-doors.md). It defines only --site-* and
+	// --nav-* tokens; style.css maps the kit's accent roles onto them. If it fails to load, the kit blue shows.
+	// No version argument: the URL stays exactly the one the other doors load.
+	wp_enqueue_style( 'rfd-site-tokens', RFD_BLOG_SITE_TOKENS_URL, array( $previous ), null );
+	$previous = 'rfd-site-tokens';
 	wp_enqueue_style(
 		'rfd-blog-style',
 		get_stylesheet_uri(),
