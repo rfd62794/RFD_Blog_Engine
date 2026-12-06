@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
 """Build the rfd-blog WordPress child theme into theme/dist/rfd-blog.zip.
 
-Stdlib only. Verifies theme.json parses, that every non-font file the theme
-references exists, reports missing font files (they are an install-time input
-Robert supplies, not a build defect), and zips the theme directory.
+Stdlib only. Verifies theme.json parses, that every file the theme references
+(including the vendored site kit and its fonts) exists, that the kit still matches
+its lock, and zips the theme directory. The zip is deterministic (sorted entries,
+fixed timestamps), so the same tree always gives the same sha256, which is printed.
 
-Exits 0 when the zip is written — fonts absent or present. Exits non-zero only
-on a real defect: invalid theme.json or a missing referenced file.
+The zip lives in the untracked theme/dist/ folder: never commit it.
+
+Exits 0 when the zip is written. Exits non-zero on a real defect: invalid
+theme.json, a missing referenced file or font, or a kit file that differs from
+site-kit.lock.
 """
 
+import hashlib
 import json
 import sys
 import zipfile
@@ -30,8 +35,19 @@ REQUIRED_FILES = [
     "templates/archive.html",
     "parts/header.html",
     "parts/footer.html",
+    "templates/search.html",
+    "templates/404.html",
+    "templates/page.html",
+    "templates/index.html",
     "patterns/lane-cta-consulting.php",
     "patterns/lane-cta-building.php",
+    "assets/site-kit/tokens.css",
+    "assets/site-kit/fonts.css",
+    "assets/site-kit/components.css",
+    "assets/site-kit/doors.css",
+    "assets/site-kit/theme-toggle.js",
+    "assets/site-kit/site-kit.lock",
+    "assets/site-kit/fonts/OFL.txt",
 ]
 
 FONT_SRC_PREFIX = "file:./"
@@ -65,8 +81,7 @@ def main() -> int:
     if "wp_enqueue_style" not in functions_php:
         raise fail("functions.php does not enqueue the stylesheet")
 
-    # 3. Report missing font files listed in theme.json fontFace entries.
-    #    Fonts are supplied at install time — absent here is expected, not fatal.
+    # 3. Every font file in theme.json fontFace entries must exist (they are committed now).
     font_srcs = []
     for family in theme_json.get("settings", {}).get("typography", {}).get("fontFamilies", []):
         for face in family.get("fontFace", []):
@@ -75,19 +90,30 @@ def main() -> int:
                     font_srcs.append(src[len(FONT_SRC_PREFIX):])
     missing_fonts = [s for s in font_srcs if not (THEME_DIR / s).is_file()]
     if missing_fonts:
-        print("Missing font files (expected - Robert supplies these at install):")
-        for src in missing_fonts:
-            print(f"  - {src}")
-    else:
-        print("All font files present.")
+        raise fail("missing font files: " + ", ".join(missing_fonts))
+    print("All font files present.")
 
-    # 4. Zip the theme directory.
+    # 3b. The vendored kit must match its lock.
+    sys.path.insert(0, str(THEME_ROOT))
+    import site_kit_lock
+
+    problems = site_kit_lock.check_lock()
+    if problems:
+        raise fail("site kit differs from site-kit.lock: " + "; ".join(problems))
+    print("Site kit matches site-kit.lock.")
+
+    # 4. Zip the theme directory (deterministic: sorted, fixed timestamps).
     DIST_DIR.mkdir(parents=True, exist_ok=True)
-    files = sorted(p for p in THEME_DIR.rglob("*") if p.is_file())
+    files = sorted(p for p in THEME_DIR.rglob("*") if p.is_file() and "__pycache__" not in p.parts)
     with zipfile.ZipFile(ZIP_PATH, "w", zipfile.ZIP_DEFLATED) as zf:
         for path in files:
-            zf.write(path, f"rfd-blog/{path.relative_to(THEME_DIR).as_posix()}")
+            info = zipfile.ZipInfo(f"rfd-blog/{path.relative_to(THEME_DIR).as_posix()}", date_time=(2026, 12, 2, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o644 << 16
+            zf.writestr(info, path.read_bytes())
+    digest = hashlib.sha256(ZIP_PATH.read_bytes()).hexdigest()
     print(f"Wrote {ZIP_PATH} ({len(files)} files)")
+    print(f"sha256 {digest}")
     return 0
 
 
