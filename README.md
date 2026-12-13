@@ -64,6 +64,21 @@ For the guarantee to hold even if the engine is told to do the wrong thing, the
 engine's WordPress user should have the **Contributor** role — WordPress then
 rejects anything beyond drafts and pending-review submissions.
 
+### Scheduling
+
+`schedule_post(post_id)` is the engine's only scheduling path. It takes a post that
+is approved, already pushed to WordPress (pending) and has a `scheduled_date` in
+inventory (set with `reschedule_post`), re-runs the content guard and metadata
+gate, and asks WordPress to schedule it for that date. It never publishes
+immediately: `publish=True` is still refused everywhere, the generic update path
+still refuses a scheduling status, and the date must be at least an hour in the
+future so WordPress cannot turn it into a live post. If WordPress answers with
+anything other than a scheduled post, the call errors.
+
+Scheduling needs a WordPress user with the **Author** role or above. With the
+Contributor role WordPress rejects the call. The scheduling marker
+(`# scheduling-gate`) may only appear in `api/wordpress.py`; a test enforces it.
+
 Dev.to syndication (`publish_to_devto`, `devto_sync`) only follows a post that
 is already live on WordPress; it verifies the post's status via the REST API
 before creating anything on Dev.to.

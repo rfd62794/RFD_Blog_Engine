@@ -10,8 +10,11 @@ import yaml
 
 from blog_engine.infra.db_manager import DBManager
 from blog_engine.infra.logger import get_logger
-from blog_engine.api.wordpress import WordPressHandler
+from blog_engine.api.wordpress import WordPressHandler, validate_schedule_date
+from blog_engine.core import content_guard
+from blog_engine.core.draft_manager import DraftManager
 from blog_engine.core.inventory import InventoryManager, INVENTORY_DIR
+from blog_engine.tools import validate_metadata
 
 logger = get_logger(__name__)
 
@@ -92,6 +95,89 @@ async def reschedule_post(post_id: str, new_date: str) -> dict:
     }
 
 
+async def schedule_post(post_id: str) -> dict:
+    """
+    Schedule an approved, already-pushed post for its inventory scheduled_date.
+
+    This is the engine's only scheduling path. It never publishes immediately:
+    publish=True stays refused everywhere, and the scheduled date must be at
+    least an hour in the future so WordPress cannot turn it into a live post.
+
+    Checks, in order (any failure raises, nothing is sent to WordPress):
+    - post is in inventory with a wp_post_id and a scheduled_date
+    - scheduled_date is at least an hour ahead
+    - draft exists and is approved
+    - content guard and metadata gate pass (no placeholders, excerpt,
+      categories, featured image, tags)
+    - the WordPress post is currently pending (a post that is already
+      scheduled is reported as such; a live post is an error)
+
+    Needs a WordPress user allowed to schedule (Author or above). A
+    Contributor account is rejected by WordPress itself.
+
+    Returns: {post_id, wp_post_id, scheduled_date, status: 'scheduled' | 'already_scheduled'}
+    """
+    inventory = InventoryManager()
+    post = inventory.get_post(post_id)
+    if post is None:
+        raise ValueError(f"Post not found in inventory: {post_id}")
+
+    wp_post_id = post.get("wp_post_id")
+    if not wp_post_id:
+        raise ValueError(f"No wp_post_id in inventory for {post_id} - push to WordPress first")
+
+    scheduled = post.get("scheduled_date")
+    if not scheduled:
+        raise ValueError(f"No scheduled_date in inventory for {post_id} - set one with reschedule_post first")
+    if hasattr(scheduled, "isoformat"):
+        scheduled = scheduled.isoformat()
+    scheduled = str(scheduled)
+
+    validate_schedule_date(scheduled)
+
+    db = DBManager()
+    draft = DraftManager(db).get_draft(post_id)
+    if draft is None:
+        raise ValueError(f"Draft not found for post_id: {post_id}")
+    if draft.get("status") != "approved":
+        raise ValueError(
+            f"Draft {post_id} must be approved before scheduling. Current status: {draft.get('status')}"
+        )
+
+    problems = content_guard.check(draft)
+    if problems:
+        raise ValueError(f"draft {post_id} failed content checks: " + "; ".join(problems))
+    gate_problems = validate_metadata.check_draft_gate(draft)
+    if gate_problems:
+        raise ValueError(f"draft {post_id} failed the metadata gate: " + ", ".join(gate_problems))
+
+    wp = _get_wp_handler()
+    live = await wp.get_post(int(wp_post_id))
+    live_status = live.get("status") if isinstance(live, dict) else None
+    if live_status == "future":
+        return {
+            "post_id": post_id,
+            "wp_post_id": int(wp_post_id),
+            "scheduled_date": scheduled,
+            "status": "already_scheduled",
+        }
+    if live_status != "pending":
+        raise ValueError(
+            f"wp_post_id {wp_post_id} has WordPress status '{live_status}'; "
+            f"only a pending post can be scheduled"
+        )
+
+    await wp.schedule_post(post_id=post_id, wp_post_id=int(wp_post_id), date=scheduled)
+
+    logger.info("schedule.complete", post_id=post_id, wp_post_id=wp_post_id, scheduled_date=scheduled)
+    return {
+        "post_id": post_id,
+        "wp_post_id": int(wp_post_id),
+        "scheduled_date": scheduled,
+        "status": "scheduled",
+    }
+
+
 async def get_full_calendar(status_filter: str = None) -> list:
     """
     Return all posts sorted by scheduled_date ascending, nulls last.
@@ -132,4 +218,5 @@ async def get_full_calendar(status_filter: str = None) -> list:
 def register_calendar_tools(mcp):
     """Register calendar tools with FastMCP server."""
     mcp.tool()(reschedule_post)
+    mcp.tool()(schedule_post)
     mcp.tool()(get_full_calendar)

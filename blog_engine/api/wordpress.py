@@ -4,6 +4,7 @@ blog_engine/api/wordpress.py
 WordPress REST API handler for rfd-blog-engine.
 """
 
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import httpx
 
@@ -32,6 +33,40 @@ def validate_writable_status(status: str) -> None:
         raise ValueError(ROBERT_ONLY_PUBLISH_MESSAGE)
     if status not in WRITABLE_WP_STATUSES:
         raise ValueError(f"Invalid status: {status}. Must be one of {WRITABLE_WP_STATUSES}")
+
+
+# The one sanctioned scheduling path is WordPressHandler.schedule_post (driven by
+# calendar.schedule_post). "publish" stays refused everywhere. The future status is
+# only ever sent with a date comfortably ahead of the clock, so WordPress can never
+# turn it into an immediate publish.
+MIN_SCHEDULE_LEAD = timedelta(hours=1)
+
+
+def validate_schedule_date(date_str: str, now: datetime = None) -> datetime:
+    """
+    Raise ValueError unless date_str is an ISO 8601 date at least
+    MIN_SCHEDULE_LEAD in the future. Returns the parsed (naive) datetime.
+
+    Compared against UTC now, the latest clock the site could be running on,
+    so a timezone mismatch can only make the check stricter.
+    """
+    try:
+        when = datetime.fromisoformat(str(date_str))
+    except (TypeError, ValueError):
+        raise ValueError(
+            f"Invalid scheduled date: {date_str!r}. Use ISO 8601, e.g. 2026-11-10T09:00:00"
+        )
+    if when.tzinfo is not None:
+        when = when.astimezone(timezone.utc).replace(tzinfo=None)
+    if now is None:
+        now = datetime.now(timezone.utc).replace(tzinfo=None)
+    if when < now + MIN_SCHEDULE_LEAD:
+        raise ValueError(
+            f"Refusing to schedule {date_str}: it must be at least "
+            f"{int(MIN_SCHEDULE_LEAD.total_seconds() // 60)} minutes in the future, "
+            f"otherwise WordPress would publish it immediately"
+        )
+    return when
 
 
 class WordPressHandler(BaseAPIHandler):
@@ -132,6 +167,52 @@ class WordPressHandler(BaseAPIHandler):
             )
             raise
     
+    async def schedule_post(self, post_id: str, wp_post_id: int, date: str) -> dict:
+        """
+        Schedule an existing WordPress post for a future date.
+
+        The only path that sends the future status. Refuses any date less than
+        MIN_SCHEDULE_LEAD ahead, and treats any WordPress answer other than a
+        scheduled post as an error (never reports success on an immediate publish).
+
+        Returns a dict with wp_post_id, wp_url, status (future) and date.
+        """
+        validate_schedule_date(date)
+
+        url = f"{self.base_url}/wp-json/wp/v2/posts/{wp_post_id}"
+        payload = {"status": "future", "date": date}  # scheduling-gate
+
+        try:
+            response = await self._make_request(
+                method="POST",
+                url=url,
+                auth=self.auth,
+                json=payload
+            )
+        except BlogEngineHTTPError as e:
+            self.logger.error("wp_post_schedule_failed", post_id=post_id, wp_post_id=wp_post_id, error=e.message)
+            raise
+
+        data = response.json()
+        wp_status = data.get("status")
+        if wp_status != "future":
+            self.logger.error(
+                "wp_post_schedule_unexpected_status",
+                post_id=post_id, wp_post_id=wp_post_id, wp_status=wp_status
+            )
+            raise RuntimeError(
+                f"WordPress returned status '{wp_status}' for wp_post_id {wp_post_id} "
+                f"after a schedule request; check the post in WordPress now"
+            )
+
+        self.logger.info("wp_post_scheduled", post_id=post_id, wp_post_id=wp_post_id, date=date)
+        return {
+            "wp_post_id": wp_post_id,
+            "wp_url": data.get("link", ""),
+            "status": "future",  # scheduling-gate
+            "date": data.get("date", date)
+        }
+
     async def upload_media(self, path: str, alt: str) -> int:
         """
         Upload an image file to the WordPress media library and set its alt
