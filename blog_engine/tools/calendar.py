@@ -96,7 +96,7 @@ async def schedule_post(post_id: str) -> dict:
     """
     Disabled (not registered as an MCP tool). A WordPress `future` post is
     published by WordPress cron on its own, bypassing the release gate, so the
-    engine no longer schedules. Always raises, pointing at `release publish`.
+    engine no longer schedules. Always raises, pointing at `release schedule`.
     """
     raise ValueError(SCHEDULING_DISABLED_MESSAGE)
 

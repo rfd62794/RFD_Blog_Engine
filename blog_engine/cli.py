@@ -157,7 +157,7 @@ def release_publish(post_id, releases_repo, state_dir, data_dir, do_apply):
     """Publish one reviewed, merged release. Dry run unless --apply."""
     from blog_engine.core import release as rel
 
-    wp, public = _release_clients() if do_apply else (None, _public_only())
+    wp, public = _release_clients() if do_apply else (None, _public_only())   # dry run: no scheduled-post read
     _run_release(lambda: rel.publish(post_id, releases_repo=releases_repo, state_dir=state_dir,
                                      data_dir=data_dir, wp=wp, public=public, apply=do_apply))
 
@@ -179,6 +179,63 @@ def release_unpublish(post_id, data_dir):
 
     wp, public = _release_clients()
     _run_release(lambda: rel.unpublish(post_id, data_dir=data_dir, wp=wp, public=public))
+
+
+@release.command("schedule")
+@click.argument("post_id")
+@_releases_opt
+@_state_opt
+@_data_opt
+@click.option("--at", "date", default=None, help="ISO 8601 UTC datetime (naive = UTC). Default: the "
+              "next free policy slot (slots in policy/sources.toml).")
+@click.option("--apply", "do_apply", is_flag=True, default=False,
+              help="Actually schedule (needs the switch on). Without it: a dry run.")
+def release_schedule_cmd(post_id, releases_repo, state_dir, data_dir, date, do_apply):
+    """Schedule one reviewed, merged release into a free ET day. Same gate as publish."""
+    from blog_engine.core import auto_run, release_schedule as rs
+
+    wp, public = _release_clients()
+    slots = None
+    if date is None:
+        slots = auto_run.load_policy(releases_repo)[0].get("slots")
+    _run_release(lambda: rs.schedule(post_id, releases_repo=releases_repo, state_dir=state_dir,
+                                     data_dir=data_dir, wp=wp, public=public, apply=do_apply,
+                                     date=date, slots=slots))
+
+
+@release.command("unschedule")
+@click.argument("post_id", required=False)
+@click.option("--all", "all_posts", is_flag=True, default=False, help="Every scheduled post of the ledger.")
+@_data_opt
+def release_unschedule(post_id, all_posts, data_dir):
+    """Return a scheduled post to draft. Works with the switch off."""
+    from blog_engine.core import release_schedule as rs
+
+    if bool(post_id) == all_posts:
+        raise click.UsageError("pass a post id or --all")
+    wp, _ = _release_clients()
+    _run_release(lambda: rs.unschedule(post_id, data_dir=data_dir, wp=wp, all_posts=all_posts))
+
+
+@release.command("check-scheduled")
+@_releases_opt
+@_state_opt
+@_data_opt
+def release_check_scheduled(releases_repo, state_dir, data_dir):
+    """After the scheduled time: verify published scheduled posts against the ledger; withdraw failures."""
+    from blog_engine.core import release_schedule as rs
+
+    wp, public = _release_clients()
+    lines = []
+
+    async def go():
+        lines.extend(await rs.check_scheduled(releases_repo=releases_repo, state_dir=state_dir,
+                                              data_dir=data_dir, wp=wp, public=public))
+        return lines
+
+    _run_release(go)
+    if not lines[-1].endswith("withdrawn=0"):
+        sys.exit(4)
 
 
 @release.command("on")

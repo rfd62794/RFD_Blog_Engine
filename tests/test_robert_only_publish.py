@@ -371,7 +371,7 @@ _STATUS_PAYLOAD_RE = re.compile(r"['\"]status['\"]\s*:\s*['\"](?:publish|future)
 
 # Read-only lookups may legitimately filter by status="publish" — they never
 # write it. Everything else must not set a publishing status.
-_READ_ONLY_HINTS = ("get_posts(", "get_post(", "_wp_api_get(")
+_READ_ONLY_HINTS = ("get_posts(", "get_post(", "_wp_api_get(", "# read-only filter")
 
 # The one sanctioned scheduling path (WordPressHandler.schedule_post) carries this
 # marker on its future-status lines. It may appear only in api/wordpress.py.
@@ -399,15 +399,27 @@ def test_no_engine_path_sets_publish_or_future_status():
     )
 
 
-def test_release_gate_is_one_line_in_wordpress_and_called_only_by_release():
-    marked = []
-    callers = set()
+def test_exactly_one_gated_sender_each_for_publish_and_future_in_the_release_flow():
+    """Stronger than 'no future sender': one tagged line per status, each called by one gate module."""
+    marked, callers = {}, {"publish_release": set(), "schedule_release": set()}
     for path in sorted(_PKG_DIR.rglob("*.py")):
         rel = path.relative_to(_PKG_DIR).as_posix()
         for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             if _RELEASE_GATE_MARKER in line:
-                marked.append(f"{rel}:{lineno}")
-            if ".publish_release(" in line:
-                callers.add(rel)
-    assert len(marked) == 1 and marked[0].startswith("api/wordpress.py:"), marked
-    assert callers == {"core/release.py"}, callers
+                marked.setdefault(line.split(_RELEASE_GATE_MARKER)[1].strip(), []).append(f"{rel}:{lineno}")
+                kind = "publish" if '"status": "publish"' in line else "future" if '"status": "future"' in line else "?"
+                assert kind != "?" and {"publish": "publish", "future": "schedule"}[kind] == line.split(":")[-1].strip(), (rel, lineno)
+            for name in callers:
+                if f".{name}(" in line:
+                    callers[name].add(rel)
+    assert sorted(marked) == [":publish", ":schedule"], marked
+    assert all(len(v) == 1 and v[0].startswith("api/wordpress.py:") for v in marked.values()), marked
+    assert callers == {"publish_release": {"core/release.py"},
+                       "schedule_release": {"core/release_schedule.py"}}, callers
+
+
+def test_both_gated_senders_are_never_retried():
+    text = (_PKG_DIR / "api" / "wordpress.py").read_text(encoding="utf-8")
+    for name in ("publish_release", "schedule_release"):
+        body = text.split(f"async def {name}(")[1].split("    async def ")[0]
+        assert body.count("auth=self.auth, json=payload, max_attempts=1") == 1, name

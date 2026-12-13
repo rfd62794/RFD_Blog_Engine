@@ -13,7 +13,7 @@ from click.testing import CliRunner
 from blog_engine.cli import cli
 
 PKG = Path(__file__).parent.parent / "blog_engine"
-AUTO_FILES = ["core/auto_collect.py", "core/auto_draft.py", "core/auto_run.py", "cli_auto.py"]
+AUTO_FILES = ["core/auto_collect.py", "core/auto_draft.py", "core/auto_run.py", "core/auto_schedule.py", "cli_auto.py"]
 
 
 def test_auto_is_off_by_default_and_switches(tmp_path):
@@ -52,6 +52,12 @@ def test_publish_due_reaches_wordpress_only_through_release_publish():
     assert "release.publish" in text and ".create_post(" not in text and ".update_post(" not in text
 
 
+def test_auto_schedules_only_through_release_schedule():
+    text = (PKG / "core/auto_schedule.py").read_text(encoding="utf-8")
+    assert "release_schedule.schedule" in text and ".schedule_release(" not in text
+    assert ".create_post(" not in text and ".update_post(" not in text
+
+
 def test_all_new_files_stay_under_300_lines():
-    for rel in AUTO_FILES + ["core/release.py", "cli.py"]:
+    for rel in AUTO_FILES + ["core/release.py", "core/release_schedule.py", "cli.py"]:
         assert len((PKG / rel).read_text(encoding="utf-8").splitlines()) <= 300, rel

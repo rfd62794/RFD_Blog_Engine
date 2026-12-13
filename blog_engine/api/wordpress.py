@@ -35,11 +35,11 @@ def validate_writable_status(status: str) -> None:
         raise ValueError(f"Invalid status: {status}. Must be one of {WRITABLE_WP_STATUSES}")
 
 
-# Scheduling is disabled: the engine never sends "future" or "publish" except through
-# core/release.py's gated flow. validate_schedule_date is kept as a helper.
+# The generic paths never send "future" or "publish". Only the two gate-tagged payload lines are
+# allowed to: core/release.py (publish) and core/release_schedule.py (schedule), behind the gates.
 SCHEDULING_DISABLED_MESSAGE = (
     "Scheduling is disabled: WordPress would publish a future post on its own, "
-    "bypassing the release gate. Use `rfd-blog-engine release publish` instead."
+    "bypassing the release gate. Use `rfd-blog-engine release schedule` instead."
 )
 MIN_SCHEDULE_LEAD = timedelta(hours=1)
 
@@ -174,7 +174,7 @@ class WordPressHandler(BaseAPIHandler):
         """
         Disabled. WordPress cron publishes a `future` post on its own, which would
         bypass the release gate (review record, switch, ledger, rate limit). The
-        engine never sends the future status; use `release publish`.
+        only future sender is `schedule_release`, called by the gated flow.
         """
         raise ValueError(SCHEDULING_DISABLED_MESSAGE)
 
@@ -198,7 +198,7 @@ class WordPressHandler(BaseAPIHandler):
         Raises RuntimeError unless WordPress answers with status 'publish'.
         """
         url = f"{self.base_url}/wp-json/wp/v2/posts"
-        payload = {"title": title, "content": content, "excerpt": excerpt, "slug": slug, "categories": categories, "tags": tags, "featured_media": featured_media, "status": "publish"}  # release-gate
+        payload = {"title": title, "content": content, "excerpt": excerpt, "slug": slug, "categories": categories, "tags": tags, "featured_media": featured_media, "status": "publish"}  # release-gate:publish
 
         try:
             response = await self._make_request(
@@ -221,6 +221,73 @@ class WordPressHandler(BaseAPIHandler):
             "status": data["status"],
             "date_gmt": data.get("date_gmt", ""),
         }
+
+    async def schedule_release(
+        self,
+        post_id: str,
+        title: str,
+        content: str,
+        excerpt: str,
+        slug: str,
+        categories: list,
+        tags: list,
+        featured_media: int,
+        date: str,
+    ) -> dict:
+        """
+        Create a SCHEDULED (`future`) post. Only blog_engine.core.release_schedule calls
+        this, after the same evidence, content, switch and rate-limit gates as publish.
+        WordPress cron makes it live at `date` (UTC, at least MIN_SCHEDULE_LEAD ahead).
+        One request, never retried (max_attempts=1).
+
+        Raises RuntimeError unless WordPress answers 'future' with that date.
+        """
+        when = validate_schedule_date(date)
+        stamp = when.replace(microsecond=0).isoformat()
+        url = f"{self.base_url}/wp-json/wp/v2/posts"
+        payload = {"title": title, "content": content, "excerpt": excerpt, "slug": slug, "categories": categories, "tags": tags, "featured_media": featured_media, "date_gmt": stamp, "status": "future"}  # release-gate:schedule
+
+        try:
+            response = await self._make_request(
+                method="POST", url=url, auth=self.auth, json=payload, max_attempts=1
+            )
+        except BlogEngineHTTPError as e:
+            self.logger.error("wp_release_schedule_failed", post_id=post_id, error=e.message)
+            raise
+
+        data = response.json()
+        if data.get("status") != "future" or str(data.get("date_gmt", ""))[:19] != stamp:
+            raise RuntimeError(
+                f"WordPress returned status '{data.get('status')}' date '{data.get('date_gmt')}' for "
+                f"release {post_id} after a schedule request for {stamp}; check the post in WordPress now"
+            )
+        self.logger.info("wp_release_scheduled", post_id=post_id, wp_post_id=data.get("id"))
+        return {
+            "wp_post_id": data["id"],
+            "wp_url": data.get("link", ""),
+            "status": data["status"],
+            "date_gmt": data.get("date_gmt", ""),
+        }
+
+    async def list_future_posts(self) -> list[dict]:
+        """
+        Every scheduled (`future`) post, read with the engine's credentials: the public
+        API cannot list them. Read-only; raises on any error (callers refuse on that).
+        """
+        out = []
+        for page in range(1, 11):
+            response = await self._make_request(
+                method="GET", url=f"{self.base_url}/wp-json/wp/v2/posts", auth=self.auth,
+                params={"status": "future", "per_page": 100, "page": page,  # read-only filter
+                        "_fields": "id,slug,status,date_gmt,link"},
+            )
+            batch = response.json()
+            if not isinstance(batch, list):
+                raise ValueError("unexpected WordPress answer for future posts")
+            out += batch
+            if len(batch) < 100:
+                return out
+        raise ValueError("more than 1000 future posts; refusing")
 
     async def upload_media(self, path: str, alt: str) -> int:
         """

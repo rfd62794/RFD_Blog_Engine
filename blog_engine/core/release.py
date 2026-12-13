@@ -147,17 +147,30 @@ async def post_check(public, wp_id, r: Reviewed, sleep=asyncio.sleep) -> list[st
     return probs
 
 
-async def _preflight(public, slug, now):
+def post_day(p):
+    """The site-tz calendar day a post (published or scheduled) occupies."""
+    when = datetime.fromisoformat(p["date_gmt"])
+    when = when if when.tzinfo else when.replace(tzinfo=timezone.utc)
+    return when.astimezone(SITE_TZ).date()
+
+
+async def read_future(wp) -> list:
+    """Scheduled posts, read with the engine's credentials (the public API cannot list them)."""
+    try:
+        return list(await wp.list_future_posts())
+    except Exception as e:
+        raise Refusal(f"future posts: cannot be read ({type(e).__name__}); refusing")
+
+
+async def _preflight(public, slug, now, future=()):
     try:
         if await public.posts({"slug": slug, "_fields": "id,slug,link"}):
             raise Refusal("slug: a public post already uses this slug")
+        if any(p.get("slug") == slug for p in future):
+            raise Refusal("slug: a scheduled post already uses this slug")
         recent = await public.posts({"per_page": 100, "orderby": "date", "order": "desc",
                                      "_fields": "id,slug,date_gmt,status"})
-        days = []
-        for p in recent:
-            when = datetime.fromisoformat(p["date_gmt"])
-            when = when if when.tzinfo else when.replace(tzinfo=timezone.utc)
-            days.append(when.astimezone(SITE_TZ).date())
+        days = [post_day(p) for p in list(recent) + list(future)]
     except Refusal:
         raise
     except Exception as e:
@@ -179,11 +192,23 @@ def cadence_refusal(days, today) -> str | None:
     return None
 
 
+def slot_refusal(days, target) -> str | None:
+    """Cadence for a scheduled day: the day must be free and no 7-day window may exceed the cap."""
+    if sum(d == target for d in days) >= MAX_PER_DAY:
+        return f"rate limit: {target} ({SITE_TZ.key}) is already taken (limit {MAX_PER_DAY} per day)"
+    for start in range(-6, 1):
+        lo = target + timedelta(days=start)
+        if sum(lo <= d < lo + timedelta(days=7) for d in days) + 1 > MAX_PER_WEEK:
+            return f"rate limit: {MAX_PER_WEEK} posts in the 7 days around {target} (limit {MAX_PER_WEEK} per 7 days)"
+    return None
+
+
 def _check_ledger(data_dir, r: Reviewed):
     mine = [e for e in read_ledger(data_dir) if e.get("post_id") == r.post_id]
-    live = [e for e in mine if e["event"] in ("attempt", "published", "unpublished", "failed_check")]
-    if (live and live[-1]["event"] in ("attempt", "published")) or any(
-            e["event"] in ("attempt", "published") and e.get("head") == r.head for e in mine):
+    live = [e for e in mine if e["event"] in ("attempt", "published", "scheduled", "unscheduled",
+                                              "unpublished", "failed_check")]
+    if (live and live[-1]["event"] in ("attempt", "published", "scheduled")) or any(
+            e["event"] in ("attempt", "published", "scheduled") and e.get("head") == r.head for e in mine):
         raise Refusal("ledger: this post id was already attempted or published; an unpublished "
                       "post can be released again only from a new reviewed merge")
 
@@ -200,7 +225,8 @@ async def publish(post_id, *, releases_repo, state_dir, data_dir, wp, public, ap
     if problems:
         raise Refusal("content: " + "; ".join(problems))
     slug = r.meta["slug"]
-    await _preflight(public, slug, now)
+    future = await read_future(wp) if wp is not None else []
+    await _preflight(public, slug, now, future)
     _check_ledger(data_dir, r)
     on = switch_state(data_dir)
     if not apply:

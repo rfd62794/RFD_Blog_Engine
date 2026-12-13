@@ -25,11 +25,26 @@ def auto():
 @_auto_dir
 @click.option("--apply", "do_apply", is_flag=True, default=False,
               help="Push the draft PR and consume the shas (needs the switch on). Default: dry run.")
-def auto_run_cmd(releases_repo, auto_dir, do_apply):
+@click.option("--schedule", "do_schedule", is_flag=True, default=False,
+              help="First schedule merged, reviewed drafts through the gated `release schedule` path.")
+@click.option("--state-dir", envvar="BLOG_AGENTFLOW_STATE", default=None)
+@click.option("--data-dir", default="data/releases", show_default=True)
+def auto_run_cmd(releases_repo, auto_dir, do_apply, do_schedule, state_dir, data_dir):
     """Collect merged personal-repo changes and open at most one DRAFT PR per ET day."""
     from blog_engine.core import auto_collect, auto_run
     from blog_engine.core.release import Refusal, _now
 
+    if do_schedule:
+        if not state_dir:
+            raise click.UsageError("--schedule needs --state-dir (env BLOG_AGENTFLOW_STATE)")
+        from blog_engine.cli import _release_clients, _run_release
+        from blog_engine.core import auto_schedule
+
+        wp, public = _release_clients()
+        slots = auto_run.load_policy(releases_repo)[0].get("slots")
+        _run_release(lambda: auto_schedule.schedule_due(
+            releases_repo=releases_repo, state_dir=state_dir, data_dir=data_dir, auto_dir=auto_dir,
+            wp=wp, public=public, now=_now(), slots=slots))
     try:
         for line in auto_run.run(releases_repo=releases_repo, auto_dir=auto_dir, gh=auto_collect.run_gh,
                                  now=_now(), apply=do_apply):

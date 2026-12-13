@@ -64,17 +64,38 @@ For the guarantee to hold even if the engine is told to do the wrong thing, the
 engine's WordPress user should have the **Contributor** role — WordPress then
 rejects anything beyond drafts and pending-review submissions.
 
-### Scheduling
+### Scheduling (through the gate)
 
-Scheduling is disabled. WordPress cron publishes a `future` post on its own, which
-would bypass the release gate (review record, switch, ledger, rate limit), so the
-engine never sends the `future` status: `WordPressHandler.schedule_post` and
-`calendar.schedule_post` refuse and point at `release publish`, and the MCP tool is
-not registered. `reschedule_post` only edits inventory dates. `validate_schedule_date`
-remains as a helper (naive input is treated as UTC, the stricter reading). Only
-`core/release.py` calls `publish_release`; a source scan test enforces that no other
-module sends status `publish` or `future`. A grep cannot catch a dynamic payload such
-as `{"status": var}`; that is covered by review and by the Contributor-role advice above.
+Owner-approved: future posts may be scheduled, at most one per America/New_York day. WordPress
+cron publishes a `future` post on its own, so scheduling goes through the SAME gate as publish and
+nowhere else:
+
+- Exactly one sender of `future`: `WordPressHandler.schedule_release` (the line tagged
+  `# release-gate:schedule`), called only by `core/release_schedule.py`; exactly one sender of
+  `publish`: `publish_release` (`# release-gate:publish`), called only by `core/release.py`. Both use
+  `max_attempts=1` and are never retried. `schedule_post` / `calendar.schedule_post` stay refused;
+  `update_post` still only accepts `draft`/`pending`. Source-scan tests enforce all of this.
+- Before anything is sent: the release switch (`PUBLISH_ON`), the review record and merge log at the
+  exact head, the content guard, and the cadence. `release.cadence_refusal` / `slot_refusal` count
+  scheduled posts on their ET date, read with the authenticated engine client
+  (`list_future_posts()`, because the public API cannot list `future` posts). An unreadable list refuses.
+- The invariant: WordPress publishes the post later, unattended, which is acceptable only because the
+  evidence was checked at schedule time and the post-check and unpublish path still exist. After the
+  time, `release check-scheduled` verifies every post this ledger scheduled: a public one is
+  post-checked against the bundle (and the head must not have moved) and withdrawn on any mismatch;
+  a still-future one whose text or date drifted is returned to draft. Scheduled posts the ledger did
+  not create are reported, never touched. Run it on a schedule (e.g. hourly).
+
+```
+rfd-blog-engine release schedule <post_id> [--at 2026-12-14T14:00:00] [--apply]   # default: next free policy slot
+rfd-blog-engine release unschedule <post_id> | --all     # back to draft; works with the switch off
+rfd-blog-engine release check-scheduled                  # exit 4 if anything was withdrawn
+rfd-blog-engine auto run --schedule --apply ...          # gated schedule of merged auto drafts, then drafts
+```
+
+Slots come from `slots = ["DAILY 14:00"]` (UTC) in the content repo's `policy/sources.toml`.
+`auto publish-due` remains as the publish-today fallback. Dev.to cross-posting must wait for the
+post-check: a scheduled post is not retracted by unschedule once it is public.
 
 Dev.to syndication (`publish_to_devto`, `devto_sync`) only follows a post that
 is already live on WordPress; it verifies the post's status via the REST API
@@ -125,7 +146,7 @@ failed and the post was withdrawn. Publishing is off unless
 `data/releases/PUBLISH_ON` exists, and at most 1 post per calendar day
 (America/New_York) and 7 per 7 days are allowed (scheduled posts count on their
 date). The post id must match `[A-Za-z0-9_-]+`. `release unpublish` does not retract syndicated copies or
-caches. The gate does not touch posts already scheduled or published in
+caches. The gate does not touch posts it did not create, scheduled or published in
 WordPress.
 
 Review brief for the reviewer subagent: read the rendered text of the exact head
