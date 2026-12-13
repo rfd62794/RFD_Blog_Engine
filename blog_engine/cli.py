@@ -104,5 +104,125 @@ def approve(post_id):
         raise click.UsageError(str(e))
     click.echo(f"{draft['post_id']}: status={draft['status']} approved_at={draft['approved_at']}")
 
+
+@cli.group()
+def release():
+    """Gated publish of a reviewed release (the only command that makes a post live)."""
+
+
+_releases_opt = click.option("--releases", "releases_repo", envvar="BLOG_RELEASES_REPO",
+                             required=True, help="Content repo root (env BLOG_RELEASES_REPO).")
+_state_opt = click.option("--state-dir", envvar="BLOG_AGENTFLOW_STATE", required=True,
+                          help="AgentFlow state dir (env BLOG_AGENTFLOW_STATE).")
+_data_opt = click.option("--data-dir", default="data/releases", show_default=True)
+
+
+def _release_clients():
+    import os
+
+    from blog_engine.api.wordpress import WordPressHandler
+    from blog_engine.core.release_public import PublicWP
+    from blog_engine.infra.db_manager import DBManager
+
+    url = os.getenv("WORDPRESS_URL", "").rstrip("/")
+    wp = WordPressHandler(DBManager(), url, os.getenv("WORDPRESS_USER", ""),
+                          os.getenv("WORDPRESS_APP_PASSWORD", ""))
+    return wp, PublicWP(url)
+
+
+def _run_release(coro_factory):
+    import asyncio
+
+    from blog_engine.core.release import Refusal
+
+    try:
+        for line in asyncio.run(coro_factory()):
+            click.echo(line)
+    except Refusal as e:
+        click.echo(f"REFUSED: {e}")
+        sys.exit(e.code)
+    except Exception as e:
+        click.echo(f"REFUSED: {type(e).__name__}: {e}")
+        sys.exit(3)
+
+
+@release.command("publish")
+@click.argument("post_id")
+@_releases_opt
+@_state_opt
+@_data_opt
+@click.option("--apply", "do_apply", is_flag=True, default=False,
+              help="Actually publish (needs the switch on). Without it: a dry run.")
+def release_publish(post_id, releases_repo, state_dir, data_dir, do_apply):
+    """Publish one reviewed, merged release. Dry run unless --apply."""
+    from blog_engine.core import release as rel
+
+    wp, public = _release_clients() if do_apply else (None, _public_only())
+    _run_release(lambda: rel.publish(post_id, releases_repo=releases_repo, state_dir=state_dir,
+                                     data_dir=data_dir, wp=wp, public=public, apply=do_apply))
+
+
+def _public_only():
+    import os
+
+    from blog_engine.core.release_public import PublicWP
+
+    return PublicWP(os.getenv("WORDPRESS_URL", "").rstrip("/"))
+
+
+@release.command("unpublish")
+@click.argument("post_id")
+@_data_opt
+def release_unpublish(post_id, data_dir):
+    """Set a post this gate published back to draft. Works with the switch off."""
+    from blog_engine.core import release as rel
+
+    wp, public = _release_clients()
+    _run_release(lambda: rel.unpublish(post_id, data_dir=data_dir, wp=wp, public=public))
+
+
+@release.command("on")
+@_data_opt
+def release_on(data_dir):
+    """Turn publishing on (creates the switch file)."""
+    from blog_engine.core import release as rel
+
+    rel.switch_on(data_dir)
+    click.echo("switch: on")
+
+
+@release.command("off")
+@_data_opt
+def release_off(data_dir):
+    """Turn publishing off (removes the switch file)."""
+    from blog_engine.core import release as rel
+
+    rel.switch_off(data_dir)
+    click.echo("switch: off")
+
+
+@release.command("status")
+@_data_opt
+def release_status(data_dir):
+    """Print the switch state and the last ten ledger lines."""
+    from blog_engine.core import release as rel
+
+    for line in rel.status_lines(data_dir):
+        click.echo(line)
+
+
+@release.command("check")
+@click.argument("releases_dir", type=click.Path(file_okay=False))
+def release_check(releases_dir):
+    """Content rules on every bundle (the content repo's verify command)."""
+    from blog_engine.core import release as rel
+
+    passed, failed, lines = rel.check_dir(releases_dir)
+    for line in lines:
+        click.echo(line)
+    click.echo(f"{passed} passed, {failed} failed")
+    sys.exit(0 if failed == 0 and passed >= 1 else 1)
+
+
 if __name__ == "__main__":
     cli()
