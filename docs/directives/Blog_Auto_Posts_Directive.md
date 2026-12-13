@@ -35,7 +35,7 @@ gated publish one ("No scheduling"): scheduling is now allowed, only through `re
 
 ```toml
 owner = "<the owner's personal GitHub account>"
-slots = ["TUE 14:00", "FRI 14:00"]     # UTC
+slots = ["DAILY 14:00"]                 # UTC, every day; at most one post per day
 [[group]]
 name = "games"                          # used in the post id
 label = "My game projects"              # the only name a private repo may get in a post
@@ -58,9 +58,11 @@ tags = [0, 0, 0]
 - Skip merge-only, `Queue:`, dependency bumps and docs-status bookkeeping subjects.
 - Watermark: `data/auto/ledger.jsonl` records every commit sha used in a bundle. A sha is used
   once. First run looks back 14 days, no further.
-- Batch: one post per group, only when the group has at least 5 unused changes; fewer carry over.
-  At most 2 new drafts per 7 days. No new draft while 4 auto posts wait (open PR, merged and
-  unscheduled, or scheduled). Never one post per commit.
+- Batch: one draft per group per day, when the group has at least 1 unused meaningful change (a
+  merged PR or a non-bookkeeping commit; the skip rules above still apply). A day with no material
+  yields no draft. Never more than one new draft per day in total, and at most 7 per 7 days. No
+  new draft while 4 auto posts wait (open PR, merged and unscheduled, or scheduled). Never one
+  post per commit. Owner, 2026-12-12: "Maximize one draft a day."
 - Any `gh` error on any repo: skip that whole group this run, and say which.
 
 ### 3.3 `auto draft` (dry run unless `--apply`)
@@ -85,7 +87,7 @@ tags = [0, 0, 0]
   extension, `snake_case` or `CamelCase` identifiers.
 - Run `release_guard.check_bundle` (denylist from `origin/main`). Any reason: keep nothing, log
   the rule names only, and do not consume the shas. After 2 failures on a batch, skip it and report.
-- `--apply`: post id `auto-<group>-<iso year>w<week>`, write `releases/<post_id>/` on branch
+- `--apply`: post id `auto-<group>-<YYYY-MM-DD>` (UTC date of the run), write `releases/<post_id>/` on branch
   `auto/<post_id>` in a **temporary worktree** of the content repo, commit, push, open a PR. Never
   touch its main or its working tree. One post per PR. Dry run prints the bundle path under
   `data/auto/preview/` and pushes nothing.
@@ -99,9 +101,9 @@ The job never records a review, never merges and never edits a PR after a verdic
 2. Read all future posts (authenticated) and public posts. Either read failing refuses. Count
    posts across every page.
 3. Slot: the first policy slot that is later than every future post **not created by this ledger**
-   (the hand-scheduled ones stay untouched and go first), at least 24 hours from now, at least 48
-   hours from any public or future post, with at most 2 auto posts and 3 posts in total in any
-   7 days. No slot within 90 days: refuse.
+   (the hand-scheduled ones stay untouched and go first), at least 24 hours from now, at least 24
+   hours from any public or future post (one per day), with at most 7 auto posts and 7 posts in
+   total in any 7 days. No slot within 90 days: refuse.
 4. Slug is not used by any public or future post; no `scheduled` or `attempt` ledger line for it.
 5. Write `attempt`, then `publish_release(..., date=slot)` with `max_attempts=1`. It sends
    `future` when `date` is set, on the one `# release-gate` line, and raises unless WordPress

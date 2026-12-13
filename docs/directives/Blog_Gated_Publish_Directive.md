@@ -109,7 +109,7 @@ Order; the first failure stops with exit code 3:
 
 1. Evidence (3.3), then content rules (3.2).
 2. Public WordPress API, no auth (`/wp-json/wp/v2/posts`): the slug is not already public; rate
-   limit of **1 post in any 24 hours and 3 in any 7 days**, counted over every public post by
+   limit of **1 post in any 24 hours and 7 in any 7 days**, counted over every public post by
    `date_gmt`, however it was published. If the API cannot be read, refuse.
 3. The post id has no `published` or `attempt` line in the ledger (an unpublished one may be
    released again only from a new reviewed merge `H`).
@@ -188,7 +188,7 @@ and a temporary state dir.
 Tests must show: each content rule fails on a planted bundle and passes on a clean one, and no
 reason contains the planted text; empty denylist fails; each of the six evidence steps refuses on
 its own; a dry run makes no WordPress write and creates no file; switch off refuses; rate limit
-refuses at the second post in 24 h and the fourth in 7 days; unreadable public API refuses;
+refuses at the second post in 24 h and the eighth in 7 days; unreadable public API refuses;
 `publish_release` sends one request on a timeout; a failed post-check calls unpublish; unpublish
 works with the switch off and refuses a post id not in the ledger.
 
