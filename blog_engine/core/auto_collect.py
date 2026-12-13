@@ -59,8 +59,8 @@ class Collected:
     private_repos: list = field(default_factory=list)
 
 
-def run_gh(args) -> str:
-    r = subprocess.run(["gh", *args], capture_output=True, text=True, timeout=60)
+def run_gh(args, cwd=None) -> str:
+    r = subprocess.run(["gh", *args], capture_output=True, text=True, timeout=60, cwd=cwd)
     if r.returncode != 0:
         raise RuntimeError("gh failed")
     return r.stdout
