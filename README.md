@@ -66,18 +66,15 @@ rejects anything beyond drafts and pending-review submissions.
 
 ### Scheduling
 
-`schedule_post(post_id)` is the engine's only scheduling path. It takes a post that
-is approved, already pushed to WordPress (pending) and has a `scheduled_date` in
-inventory (set with `reschedule_post`), re-runs the content guard and metadata
-gate, and asks WordPress to schedule it for that date. It never publishes
-immediately: `publish=True` is still refused everywhere, the generic update path
-still refuses a scheduling status, and the date must be at least an hour in the
-future so WordPress cannot turn it into a live post. If WordPress answers with
-anything other than a scheduled post, the call errors.
-
-Scheduling needs a WordPress user with the **Author** role or above. With the
-Contributor role WordPress rejects the call. The scheduling marker
-(`# scheduling-gate`) may only appear in `api/wordpress.py`; a test enforces it.
+Scheduling is disabled. WordPress cron publishes a `future` post on its own, which
+would bypass the release gate (review record, switch, ledger, rate limit), so the
+engine never sends the `future` status: `WordPressHandler.schedule_post` and
+`calendar.schedule_post` refuse and point at `release publish`, and the MCP tool is
+not registered. `reschedule_post` only edits inventory dates. `validate_schedule_date`
+remains as a helper (naive input is treated as UTC, the stricter reading). Only
+`core/release.py` calls `publish_release`; a source scan test enforces that no other
+module sends status `publish` or `future`. A grep cannot catch a dynamic payload such
+as `{"status": var}`; that is covered by review and by the Contributor-role advice above.
 
 Dev.to syndication (`publish_to_devto`, `devto_sync`) only follows a post that
 is already live on WordPress; it verifies the post's status via the REST API
@@ -103,8 +100,9 @@ rfd-blog-engine release status | off | check <releases dir>
 `--releases` defaults to env `BLOG_RELEASES_REPO`, `--state-dir` to
 `BLOG_AGENTFLOW_STATE`. Exit 3 means a gate refused; exit 4 means the post-check
 failed and the post was withdrawn. Publishing is off unless
-`data/releases/PUBLISH_ON` exists, and at most 1 post per 24 hours and 3 per 7
-days are allowed. `release unpublish` does not retract syndicated copies or
+`data/releases/PUBLISH_ON` exists, and at most 1 post per calendar day
+(America/New_York) and 7 per 7 days are allowed (scheduled posts count on their
+date). The post id must match `[A-Za-z0-9_-]+`. `release unpublish` does not retract syndicated copies or
 caches. The gate does not touch posts already scheduled or published in
 WordPress.
 

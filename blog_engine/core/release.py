@@ -16,6 +16,7 @@ import re
 import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from blog_engine.core import featured_image, release_guard
 from blog_engine.core.lanes import lane_for
@@ -24,6 +25,8 @@ from blog_engine.core.release_evidence import Refusal, Reviewed, load_reviewed  
 SWITCH_FILE = "PUBLISH_ON"
 LEDGER_FILE = "ledger.jsonl"
 CHECK_TRIES, CHECK_WAIT = 3, 10
+MAX_PER_DAY, MAX_PER_WEEK = 1, 7   # owner 2026-12-12: "Maximize one draft a day"
+SITE_TZ = ZoneInfo("America/New_York")
 
 
 
@@ -149,19 +152,25 @@ async def _preflight(public, slug, now):
         if await public.posts({"slug": slug, "_fields": "id,slug,link"}):
             raise Refusal("slug: a public post already uses this slug")
         recent = await public.posts({"per_page": 100, "orderby": "date", "order": "desc",
-                                     "_fields": "id,slug,date_gmt"})
-        ages = []
+                                     "_fields": "id,slug,date_gmt,status"})
+        days = []
         for p in recent:
             when = datetime.fromisoformat(p["date_gmt"])
-            ages.append(now - (when if when.tzinfo else when.replace(tzinfo=timezone.utc)))
+            when = when if when.tzinfo else when.replace(tzinfo=timezone.utc)
+            days.append(when.astimezone(SITE_TZ).date())
     except Refusal:
         raise
     except Exception as e:
         raise Refusal(f"public API: cannot be read ({type(e).__name__}); refusing")
-    if sum(a < timedelta(hours=24) for a in ages) >= 1:
-        raise Refusal("rate limit: a post was published in the last 24 hours (limit 1 per 24 hours)")
-    if sum(a < timedelta(days=7) for a in ages) >= 3:
-        raise Refusal("rate limit: 3 posts were published in the last 7 days (limit 3 per 7 days)")
+    # Counted per calendar day in the site's timezone, so a daily post that lands
+    # seconds early is not refused. Scheduled (future) posts count on their date.
+    today = now.astimezone(SITE_TZ).date()
+    if sum(d == today for d in days) >= MAX_PER_DAY:
+        raise Refusal(f"rate limit: a post already uses today ({today}, {SITE_TZ.key}) "
+                      f"(limit {MAX_PER_DAY} per day)")
+    if sum(timedelta(0) <= today - d < timedelta(days=7) or d > today for d in days) >= MAX_PER_WEEK:
+        raise Refusal(f"rate limit: {MAX_PER_WEEK} posts in the last 7 days "
+                      f"(limit {MAX_PER_WEEK} per 7 days)")
 
 
 def _check_ledger(data_dir, r: Reviewed):
@@ -178,6 +187,8 @@ def _check_ledger(data_dir, r: Reviewed):
 async def publish(post_id, *, releases_repo, state_dir, data_dir, wp, public, apply=False,
                   now=None, sleep=asyncio.sleep, render=featured_image.render) -> list[str]:
     now = now or _now()
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", post_id or "") or post_id.startswith("-"):
+        raise Refusal(f"post id: {post_id!r} must match [A-Za-z0-9_-]+ (and not start with -)")
     r = load_reviewed(releases_repo, post_id, state_dir)
     problems = content_problems(r)
     if problems:

@@ -58,24 +58,49 @@ def test_publish_gates_slug_already_public_refuses(w):
 
 def test_publish_gates_rate_limit_24h(w):
     wp, _ = ready(w)
-    with pytest.raises(Refusal, match="rate limit"):
+    with pytest.raises(Refusal, match="1 per day"):
         do_publish(w, wp, FakePublic(recent=[ago(hours=3)]))
     wp.publish_release.assert_not_called()
 
 
-def test_publish_gates_rate_limit_7d(w):
+def test_publish_gates_rate_limit_7_per_week(w):
     wp, _ = ready(w)
-    recent = [ago(days=2), ago(days=4), ago(days=6)]
-    with pytest.raises(Refusal, match="rate limit"):
+    recent = [ago(days=d) for d in (1, 2, 3, 4, 5, 6)] + [ago(days=6, hours=1)]
+    with pytest.raises(Refusal, match="7 per 7 days"):
         do_publish(w, wp, FakePublic(recent=recent))
     wp.publish_release.assert_not_called()
 
 
-def test_publish_gates_two_in_a_week_still_allowed(w):
+def test_publish_gates_six_in_a_week_still_allowed(w):
     wp, public = ready(w)
-    public.recent = [ago(days=2), ago(days=4)]
+    public.recent = [ago(days=d) for d in (1, 2, 3, 4, 5, 6)]
     do_publish(w, wp, public)
     wp.publish_release.assert_awaited_once()
+
+
+def test_publish_gates_daily_post_seconds_early_is_allowed(w):
+    """Yesterday's post was 23h59m50s ago, but on the previous calendar day (site tz)."""
+    wp, public = ready(w)
+    public.recent = [ago(hours=23, minutes=59, seconds=50)]
+    do_publish(w, wp, public)
+    wp.publish_release.assert_awaited_once()
+
+
+def test_publish_gates_scheduled_future_post_counts_toward_the_limit(w):
+    """A post WordPress already has scheduled for today uses today's slot."""
+    wp, _ = ready(w)
+    later_today = {"id": 8, "slug": "sched", "status": "future",
+                   "date_gmt": (NOW + timedelta(hours=2)).replace(tzinfo=None).isoformat()}
+    with pytest.raises(Refusal, match="1 per day"):
+        do_publish(w, wp, FakePublic(recent=[later_today]))
+    wp.publish_release.assert_not_called()
+
+
+def test_publish_gates_unsafe_post_id_refused_before_git(w):
+    wp, _ = ready(w)
+    for bad in ("../x", "a b", "rel-1:/etc", "-rf", ""):
+        with pytest.raises(Refusal, match="post id"):
+            do_publish(w, wp, FakePublic(), pid=bad)
 
 
 def test_publish_gates_unreadable_public_api_refuses(w):
