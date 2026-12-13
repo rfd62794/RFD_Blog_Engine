@@ -83,6 +83,37 @@ Dev.to syndication (`publish_to_devto`, `devto_sync`) only follows a post that
 is already live on WordPress; it verifies the post's status via the REST API
 before creating anything on Dev.to.
 
+### Releasing a post
+
+`release publish` is the only engine path that makes a post live. A post is a
+pull request in a private content repo (`releases/<post_id>/meta.json`,
+`post.html`, `evidence.md`, plus `policy/denylist.txt`). It needs a verify
+record, an independent review at the exact head commit and a gated merge. The
+engine then reads the content only from `origin/main`, re-checks the evidence
+and the content rules, publishes, checks the public page and can take it back.
+
+```
+rfd-blog-engine release publish <post_id> --releases <repo> --state-dir <dir>          # dry run
+rfd-blog-engine release on                                                              # create the switch
+rfd-blog-engine release publish <post_id> --releases <repo> --state-dir <dir> --apply
+rfd-blog-engine release unpublish <post_id>        # back to draft; works with the switch off
+rfd-blog-engine release status | off | check <releases dir>
+```
+
+`--releases` defaults to env `BLOG_RELEASES_REPO`, `--state-dir` to
+`BLOG_AGENTFLOW_STATE`. Exit 3 means a gate refused; exit 4 means the post-check
+failed and the post was withdrawn. Publishing is off unless
+`data/releases/PUBLISH_ON` exists, and at most 1 post per 24 hours and 3 per 7
+days are allowed. `release unpublish` does not retract syndicated copies or
+caches. The gate does not touch posts already scheduled or published in
+WordPress.
+
+Review brief for the reviewer subagent: read the rendered text of the exact head
+commit; check every claim against `evidence.md`; work-adjacent writing stays true
+but vague (no employer, client, coworker or internal detail, no identifying
+numbers); no personal or financial details; no security weaknesses of live
+systems; return CHANGES-NEEDED when unsure.
+
 ## Development
 
 ### Running tests
