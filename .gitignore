@@ -66,3 +66,4 @@ data/drafts/*.json
 /data/drafts/*.json
 .devin-scratch/
 /data/releases/
+/data/auto/

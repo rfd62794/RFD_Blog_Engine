@@ -80,6 +80,28 @@ Dev.to syndication (`publish_to_devto`, `devto_sync`) only follows a post that
 is already live on WordPress; it verifies the post's status via the REST API
 before creating anything on Dev.to.
 
+### Auto drafts (stacked on the gated publish)
+
+`auto run` turns merged changes in an explicit allowlist of the owner's personal repos
+(`policy/sources.toml` in the content repo, read from `origin/main`) into ONE deterministic,
+cited DRAFT pull request per America/New_York day: a `releases/<post_id>/` bundle, the exact
+input `release publish` expects. It reads only commit and merged-PR titles/bodies through `gh`,
+keeps a sha watermark in `data/auto/ledger.jsonl` (gitignored), runs
+`release_guard.check_bundle` on every draft and fails closed. No material means no draft.
+Cadence uses `release.cadence_refusal`. It never publishes, never schedules and never touches
+WordPress. Default OFF (`data/auto/AUTO_ON`).
+
+```
+rfd-blog-engine auto on | off | status
+rfd-blog-engine auto run --releases <repo>            # dry run
+rfd-blog-engine auto run --releases <repo> --apply    # opens the draft PR
+rfd-blog-engine auto publish-due --releases <repo> --state-dir <dir>   # daily job
+```
+
+`auto publish-due` is what a plain daily job runs: with both switches on it calls
+`release.publish` for the oldest auto draft the gate itself accepts (review record and merge
+log), at most once per ET day. Not ready means skipped; the gate's refusals stop it.
+
 ### Releasing a post
 
 `release publish` is the only engine path that makes a post live. A post is a

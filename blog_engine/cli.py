@@ -224,5 +224,10 @@ def release_check(releases_dir):
     sys.exit(0 if failed == 0 and passed >= 1 else 1)
 
 
+from blog_engine.cli_auto import auto  # noqa: E402
+
+cli.add_command(auto)
+
+
 if __name__ == "__main__":
     cli()

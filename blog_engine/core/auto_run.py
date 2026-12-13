@@ -5,7 +5,7 @@ Auto posts, part 2: `auto run` (collect -> one draft PR per ET day), the switch 
 status, and `auto publish-due` (the autopilot step of the gated path).
 
 Invariants kept from part 1:
-- exactly one sender of status 'publish' (`# release-gate` in api/wordpress.py); nothing
+- exactly one sender of the live status (the marked line in api/wordpress.py); nothing
   here imports the WordPress client or creates `future` posts;
 - publish-due only calls core.release.publish (the gate's own entry point) and only for a
   draft whose reviewed merge the gate itself accepts;
