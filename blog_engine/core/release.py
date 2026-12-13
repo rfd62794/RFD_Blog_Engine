@@ -164,13 +164,19 @@ async def _preflight(public, slug, now):
         raise Refusal(f"public API: cannot be read ({type(e).__name__}); refusing")
     # Counted per calendar day in the site's timezone, so a daily post that lands
     # seconds early is not refused. Scheduled (future) posts count on their date.
-    today = now.astimezone(SITE_TZ).date()
+    problem = cadence_refusal(days, now.astimezone(SITE_TZ).date())
+    if problem:
+        raise Refusal(problem)
+
+
+def cadence_refusal(days, today) -> str | None:
+    """The one cadence rule (per site-tz calendar day and per 7 days). Also used by auto drafts."""
     if sum(d == today for d in days) >= MAX_PER_DAY:
-        raise Refusal(f"rate limit: a post already uses today ({today}, {SITE_TZ.key}) "
-                      f"(limit {MAX_PER_DAY} per day)")
+        return (f"rate limit: a post already uses today ({today}, {SITE_TZ.key}) "
+                f"(limit {MAX_PER_DAY} per day)")
     if sum(timedelta(0) <= today - d < timedelta(days=7) or d > today for d in days) >= MAX_PER_WEEK:
-        raise Refusal(f"rate limit: {MAX_PER_WEEK} posts in the last 7 days "
-                      f"(limit {MAX_PER_WEEK} per 7 days)")
+        return f"rate limit: {MAX_PER_WEEK} posts in the last 7 days (limit {MAX_PER_WEEK} per 7 days)"
+    return None
 
 
 def _check_ledger(data_dir, r: Reviewed):
