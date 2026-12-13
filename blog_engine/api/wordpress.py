@@ -35,10 +35,12 @@ def validate_writable_status(status: str) -> None:
         raise ValueError(f"Invalid status: {status}. Must be one of {WRITABLE_WP_STATUSES}")
 
 
-# The one sanctioned scheduling path is WordPressHandler.schedule_post (driven by
-# calendar.schedule_post). "publish" stays refused everywhere. The future status is
-# only ever sent with a date comfortably ahead of the clock, so WordPress can never
-# turn it into an immediate publish.
+# Scheduling is disabled: the engine never sends "future" or "publish" except through
+# core/release.py's gated flow. validate_schedule_date is kept as a helper.
+SCHEDULING_DISABLED_MESSAGE = (
+    "Scheduling is disabled: WordPress would publish a future post on its own, "
+    "bypassing the release gate. Use `rfd-blog-engine release publish` instead."
+)
 MIN_SCHEDULE_LEAD = timedelta(hours=1)
 
 
@@ -48,7 +50,8 @@ def validate_schedule_date(date_str: str, now: datetime = None) -> datetime:
     MIN_SCHEDULE_LEAD in the future. Returns the parsed (naive) datetime.
 
     Compared against UTC now, the latest clock the site could be running on,
-    so a timezone mismatch can only make the check stricter.
+    so a timezone mismatch can only make the check stricter. Naive input is
+    treated as UTC (the stricter reading); aware input is converted to UTC.
     """
     try:
         when = datetime.fromisoformat(str(date_str))
@@ -169,49 +172,11 @@ class WordPressHandler(BaseAPIHandler):
     
     async def schedule_post(self, post_id: str, wp_post_id: int, date: str) -> dict:
         """
-        Schedule an existing WordPress post for a future date.
-
-        The only path that sends the future status. Refuses any date less than
-        MIN_SCHEDULE_LEAD ahead, and treats any WordPress answer other than a
-        scheduled post as an error (never reports success on an immediate publish).
-
-        Returns a dict with wp_post_id, wp_url, status (future) and date.
+        Disabled. WordPress cron publishes a `future` post on its own, which would
+        bypass the release gate (review record, switch, ledger, rate limit). The
+        engine never sends the future status; use `release publish`.
         """
-        validate_schedule_date(date)
-
-        url = f"{self.base_url}/wp-json/wp/v2/posts/{wp_post_id}"
-        payload = {"status": "future", "date": date}  # scheduling-gate
-
-        try:
-            response = await self._make_request(
-                method="POST",
-                url=url,
-                auth=self.auth,
-                json=payload
-            )
-        except BlogEngineHTTPError as e:
-            self.logger.error("wp_post_schedule_failed", post_id=post_id, wp_post_id=wp_post_id, error=e.message)
-            raise
-
-        data = response.json()
-        wp_status = data.get("status")
-        if wp_status != "future":
-            self.logger.error(
-                "wp_post_schedule_unexpected_status",
-                post_id=post_id, wp_post_id=wp_post_id, wp_status=wp_status
-            )
-            raise RuntimeError(
-                f"WordPress returned status '{wp_status}' for wp_post_id {wp_post_id} "
-                f"after a schedule request; check the post in WordPress now"
-            )
-
-        self.logger.info("wp_post_scheduled", post_id=post_id, wp_post_id=wp_post_id, date=date)
-        return {
-            "wp_post_id": wp_post_id,
-            "wp_url": data.get("link", ""),
-            "status": "future",  # scheduling-gate
-            "date": data.get("date", date)
-        }
+        raise ValueError(SCHEDULING_DISABLED_MESSAGE)
 
     async def publish_release(
         self,

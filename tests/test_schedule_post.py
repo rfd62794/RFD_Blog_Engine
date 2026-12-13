@@ -8,6 +8,7 @@ All WordPress calls mocked - no network.
 """
 
 import asyncio
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import AsyncMock, Mock
@@ -82,61 +83,55 @@ def test_update_post_still_refuses_future_status():
     handler._make_request.assert_not_called()
 
 
-# --- WordPressHandler.schedule_post --------------------------------------------------
+# --- scheduling is disabled: WordPress cron would publish around the release gate -----
 
-def test_schedule_post_sends_future_status_and_date():
-    handler = _handler()
-    when = _iso(timedelta(days=3))
-    handler._make_request = AsyncMock(
-        return_value=_response({"status": "future", "link": "https://blog.example.com/?p=5", "date": when})
-    )
-
-    result = asyncio.run(handler.schedule_post("dev-001", 5, when))
-
-    kwargs = handler._make_request.call_args[1]
-    assert kwargs["json"] == {"status": "future", "date": when}
-    assert kwargs["url"].endswith("/wp-json/wp/v2/posts/5")
-    assert result["status"] == "future"
-    assert result["wp_post_id"] == 5
-
-
-def test_schedule_post_refuses_near_date_without_calling_wordpress():
+def test_handler_schedule_post_refuses_and_never_calls_wordpress():
     handler = _handler()
     handler._make_request = AsyncMock()
 
-    with pytest.raises(ValueError):
-        asyncio.run(handler.schedule_post("dev-001", 5, _iso(timedelta(minutes=5))))
+    with pytest.raises(ValueError, match="release publish"):
+        asyncio.run(handler.schedule_post("dev-001", 5, _iso(timedelta(days=3))))
 
     handler._make_request.assert_not_called()
 
 
-def test_schedule_post_errors_if_wordpress_did_not_schedule():
-    """If WordPress answers with anything but a scheduled post, it is an error."""
-    handler = _handler()
-    handler._make_request = AsyncMock(
-        return_value=_response({"status": "publish", "link": "https://blog.example.com/x"})
-    )
+def test_calendar_schedule_post_refuses_and_points_at_release_publish():
+    from blog_engine.tools import calendar
 
-    with pytest.raises(RuntimeError, match="check the post in WordPress now"):
-        asyncio.run(handler.schedule_post("dev-001", 5, _iso(timedelta(days=3))))
+    with pytest.raises(ValueError, match="release publish"):
+        asyncio.run(calendar.schedule_post("dev-001"))
 
 
-def test_schedule_post_propagates_wordpress_rejection():
-    """A Contributor-role account is rejected by WordPress; the error surfaces."""
-    handler = _handler()
-    handler._make_request = AsyncMock(
-        side_effect=BlogEngineHTTPError(403, "rest_cannot_publish")
-    )
+def test_calendar_schedule_post_is_not_an_mcp_tool():
+    from blog_engine.tools import calendar
 
-    with pytest.raises(BlogEngineHTTPError):
-        asyncio.run(handler.schedule_post("dev-001", 5, _iso(timedelta(days=3))))
+    registered = []
+    mcp = Mock()
+    mcp.tool = Mock(side_effect=lambda: (lambda fn: registered.append(fn.__name__) or fn))
+    calendar.register_calendar_tools(mcp)
+    assert "schedule_post" not in registered
+    assert "reschedule_post" in registered
 
 
-# --- the scheduling marker cannot spread ------------------------------------------------
+# --- no engine path can send status future ----------------------------------------------
 
-def test_scheduling_gate_marker_only_in_wordpress_handler():
-    files = set()
+
+
+def test_no_module_sends_future_or_carries_the_scheduling_marker():
+    offenders = []
     for path in sorted(_PKG_DIR.rglob("*.py")):
-        if _MARKER in path.read_text(encoding="utf-8"):
-            files.add(path.relative_to(_PKG_DIR).as_posix())
-    assert files == {"api/wordpress.py"}
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if _MARKER in line:
+                offenders.append(f"{path.name}:{n}: marker")
+            if "future" in line and re.search(r"['\"]status['\"]\s*:\s*['\"]future['\"]", line):
+                offenders.append(f"{path.name}:{n}: {line.strip()}")
+    assert not offenders, offenders
+
+
+def test_only_release_module_calls_publish_release():
+    callers = {
+        p.relative_to(_PKG_DIR).as_posix()
+        for p in _PKG_DIR.rglob("*.py")
+        if ".publish_release(" in p.read_text(encoding="utf-8")
+    }
+    assert callers == {"core/release.py"}
