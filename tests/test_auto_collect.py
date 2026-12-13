@@ -37,12 +37,12 @@ class FakeGh:
         return json.dumps(self.info)
 
 
-def commit(sha, msg):
-    return {"sha": sha, "commit": {"message": msg}}
+def commit(sha, msg, author="me"):
+    return {"sha": sha, "commit": {"message": msg}, "author": {"login": author} if author else None}
 
 
-def pr(n, title, body="", oid=None, merged="2026-12-12T10:00:00Z"):
-    return {"number": n, "title": title, "body": body, "mergedAt": merged,
+def pr(n, title, body="", oid=None, merged="2026-12-12T10:00:00Z", author="me"):
+    return {"author": {"login": author} if author else None, "number": n, "title": title, "body": body, "mergedAt": merged,
             "mergeCommit": {"oid": oid} if oid else None}
 
 
@@ -116,3 +116,19 @@ def test_ledger_watermark_roundtrip(tmp_path):
     ac.append_ledger(tmp_path, {"event": "draft", "post_id": "p", "shas": ["a" * 40, "b" * 40]}, NOW)
     ac.append_ledger(tmp_path, {"event": "publish_due", "post_id": "p"}, NOW)
     assert ac.used_shas(tmp_path) == {"a" * 40, "b" * 40}
+
+
+def test_only_the_owners_accounts_are_used():
+    gh = FakeGh(commits=[commit("a" * 40, "Mine"), commit("b" * 40, "Theirs", author="stranger"),
+                         commit("c" * 40, "Unlinked", author=None), commit("d" * 40, "Mixed case", author="ME")],
+                prs=[pr(1, "Their PR", oid="e" * 40, author="stranger"),
+                     pr(2, "My PR", oid="f" * 40), pr(3, "Bot PR", oid="1" * 40, author="app/dependabot")])
+    assert sorted(i.title for i in collect(gh).items) == ["Mine", "Mixed case", "My PR"]
+
+
+def test_policy_authors_extend_the_owner_and_must_be_strings():
+    pol = dict(POLICY, authors=["me", "me-alt"])
+    gh = FakeGh(commits=[commit("a" * 40, "Alt account", author="me-alt"), commit("b" * 40, "Other", author="x")])
+    assert [i.title for i in collect(gh, policy=pol).items] == ["Alt account"]
+    with pytest.raises(Refusal):
+        ac.validate_policy(dict(POLICY, authors="me"), TERMS)

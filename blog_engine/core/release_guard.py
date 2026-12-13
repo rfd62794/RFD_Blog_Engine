@@ -168,11 +168,12 @@ def check_bundle(meta, html_text, evidence, terms, names=None) -> list[str]:
         ("post.html (text, spaced)", " ".join(parser.nodes)),
     ]
 
-    out.extend(scan_sources(published, terms, extra_secret_sources=[("evidence.md", evidence)]))
+    out.extend(scan_sources(published, terms, extra_secret_sources=[("evidence.md", evidence)],
+                            extra_deny_sources=[("evidence.md", evidence)]))
     return list(dict.fromkeys(out))
 
 
-def scan_sources(sources, terms, extra_secret_sources=()) -> list[str]:
+def scan_sources(sources, terms, extra_secret_sources=(), extra_deny_sources=()) -> list[str]:
     """
     Deny terms, secret patterns and published-field patterns over (label, text)
     sources. An empty term list is itself a failure. Also used on the rendered
@@ -184,7 +185,7 @@ def scan_sources(sources, terms, extra_secret_sources=()) -> list[str]:
         out.append("policy/denylist.txt line 1: missing or has no terms (fails closed)")
     for term in clean_terms:
         pat = re.compile(r"(?<!\w)" + re.escape(term) + r"(?!\w)", re.IGNORECASE)
-        for label, text in sources:
+        for label, text in list(sources) + list(extra_deny_sources):
             _scan(label, text, "deny term matched", pat, out)
     for rule, pat in _SECRET_PATTERNS:
         for label, text in list(sources) + list(extra_secret_sources):

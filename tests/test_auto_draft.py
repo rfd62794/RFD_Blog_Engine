@@ -34,10 +34,17 @@ class Prs:
     def __init__(self, gh):
         self.gh, self.created = gh, []
 
+    existing, fail_create = "[]", 0
+
     def __call__(self, args, cwd=None):
         if args[:2] == ["pr", "create"]:
+            if self.fail_create:
+                self.fail_create -= 1
+                raise RuntimeError("gh failed")
             self.created.append((list(args), cwd))
             return "https://github.example/pr/1\n"
+        if args[:2] == ["pr", "list"] and "--head" in args:
+            return self.existing
         return self.gh(args)
 
 
@@ -53,6 +60,8 @@ def world(tmp_path):
     w.write("policy/sources.toml", SOURCES_TOML)
     push_main(w, "policy")
     w.auto = tmp_path / "auto"
+    git(w.repo, "config", "remote.origin.url", "https://github.com/me/content.git")   # what origin "is"
+    git(w.repo, "config", f"url.{w.origin}.insteadOf", "https://github.com/me/content.git")
     return w
 
 
@@ -65,7 +74,8 @@ def run(world, gh, now=NOW, apply=True, on=True):
     if on:
         auto_run.switch_on(world.auto)
     runner = Prs(gh)
-    out = auto_run.run(releases_repo=str(world.repo), auto_dir=world.auto, gh=runner, now=now, apply=apply)
+    out = auto_run.run(releases_repo=str(world.repo), auto_dir=world.auto, gh=runner, now=now, apply=apply,
+                       content_repo="me/content")
     return out, runner
 
 
@@ -161,3 +171,31 @@ def test_status_lines(world):
     run(world, gh_with_material())
     text = "\n".join(auto_run.status_lines(world.auto))
     assert "switch: on" in text and PID in text
+
+
+def test_et_day_across_dst_changes():
+    from datetime import date
+    utc = lambda *a: datetime(*a, tzinfo=timezone.utc)      # noqa: E731
+    # spring forward, Sun 2026-03-08: EST (UTC-5) until 07:00 UTC, then EDT (UTC-4)
+    assert auto_draft.et_day(utc(2026, 3, 8, 4, 59)) == date(2026, 3, 7)
+    assert auto_draft.et_day(utc(2026, 3, 8, 5, 0)) == date(2026, 3, 8)
+    assert auto_draft.et_day(utc(2026, 3, 9, 3, 59)) == date(2026, 3, 8)      # 23:59 EDT
+    assert auto_draft.et_day(utc(2026, 3, 9, 4, 0)) == date(2026, 3, 9)       # 00:00 EDT
+    # fall back, Sun 2026-11-01: EDT until 06:00 UTC, then EST
+    assert auto_draft.et_day(utc(2026, 11, 1, 3, 59)) == date(2026, 10, 31)
+    assert auto_draft.et_day(utc(2026, 11, 1, 4, 0)) == date(2026, 11, 1)
+    assert auto_draft.et_day(utc(2026, 11, 1, 5, 30)) == date(2026, 11, 1)    # 01:30 EDT
+    assert auto_draft.et_day(utc(2026, 11, 1, 6, 30)) == date(2026, 11, 1)    # 01:30 EST (repeated hour)
+    assert auto_draft.et_day(utc(2026, 11, 2, 4, 59)) == date(2026, 11, 1)    # 23:59 EST
+    assert auto_draft.et_day(utc(2026, 11, 2, 5, 0)) == date(2026, 11, 2)
+
+
+def test_private_repo_names_stay_out_of_evidence_and_evidence_is_deny_scanned():
+    items = [auto_collect.Item("me/secret-proj", "pr", "me/secret-proj#4", "p" * 40, "Faster saves")]
+    b = auto_draft.build_bundle(POLICY["group"][0], items, NOW, private={"me/secret-proj"})
+    assert "secret-proj" not in b.evidence and "private-repo#4" in b.evidence
+    leaky = auto_draft.build_bundle(POLICY["group"][0], items, NOW)
+    reasons = release_guard.check_bundle(leaky.meta, leaky.html, leaky.evidence, ["secret-proj"],
+                                         sorted(leaky.files))
+    assert any(r.startswith("evidence.md") and "deny term" in r for r in reasons)
+    assert release_guard.check_bundle(b.meta, b.html, b.evidence, ["secret-proj"], sorted(b.files)) == []

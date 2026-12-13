@@ -95,6 +95,7 @@ WordPress. Default OFF (`data/auto/AUTO_ON`).
 rfd-blog-engine auto on | off | status
 rfd-blog-engine auto run --releases <repo>            # dry run
 rfd-blog-engine auto run --releases <repo> --apply    # opens the draft PR
+rfd-blog-engine auto run --releases <repo> --content-repo owner/name --apply   # origin must be that repo (env BLOG_CONTENT_REPO)
 rfd-blog-engine auto publish-due --releases <repo> --state-dir <dir>   # daily job
 ```
 
