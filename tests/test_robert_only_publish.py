@@ -377,6 +377,10 @@ _READ_ONLY_HINTS = ("get_posts(", "get_post(", "_wp_api_get(")
 # marker on its future-status lines. It may appear only in api/wordpress.py.
 _SCHEDULING_GATE_MARKER = "# scheduling-gate"
 
+# The one sanctioned publish line (WordPressHandler.publish_release) carries this
+# marker. Exactly one line, in api/wordpress.py only; only core/release.py calls it.
+_RELEASE_GATE_MARKER = "# release-gate"
+
 
 def test_no_engine_path_sets_publish_or_future_status():
     """No code under blog_engine/ sends 'publish' or 'future' as a WP status."""
@@ -385,7 +389,7 @@ def test_no_engine_path_sets_publish_or_future_status():
         for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             if any(hint in line for hint in _READ_ONLY_HINTS):
                 continue
-            if _SCHEDULING_GATE_MARKER in line:
+            if _SCHEDULING_GATE_MARKER in line or _RELEASE_GATE_MARKER in line:
                 continue
             if _STATUS_ASSIGN_RE.search(line) or _STATUS_PAYLOAD_RE.search(line):
                 offenders.append(f"{path.relative_to(_PKG_DIR)}:{lineno}: {line.strip()}")
@@ -393,3 +397,17 @@ def test_no_engine_path_sets_publish_or_future_status():
     assert not offenders, (
         "engine code sets a publishing WordPress status:\n" + "\n".join(offenders)
     )
+
+
+def test_release_gate_is_one_line_in_wordpress_and_called_only_by_release():
+    marked = []
+    callers = set()
+    for path in sorted(_PKG_DIR.rglob("*.py")):
+        rel = path.relative_to(_PKG_DIR).as_posix()
+        for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if _RELEASE_GATE_MARKER in line:
+                marked.append(f"{rel}:{lineno}")
+            if ".publish_release(" in line:
+                callers.add(rel)
+    assert len(marked) == 1 and marked[0].startswith("api/wordpress.py:"), marked
+    assert callers == {"core/release.py"}, callers

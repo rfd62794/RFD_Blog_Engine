@@ -213,6 +213,50 @@ class WordPressHandler(BaseAPIHandler):
             "date": data.get("date", date)
         }
 
+    async def publish_release(
+        self,
+        post_id: str,
+        title: str,
+        content: str,
+        excerpt: str,
+        slug: str,
+        categories: list,
+        tags: list,
+        featured_media: int,
+    ) -> dict:
+        """
+        Create a LIVE post. Only blog_engine.core.release calls this, after the
+        evidence, content and switch gates. One request, never retried
+        (max_attempts=1): a retried create could make two posts. After any error
+        the caller looks the slug up publicly instead of sending this again.
+
+        Raises RuntimeError unless WordPress answers with status 'publish'.
+        """
+        url = f"{self.base_url}/wp-json/wp/v2/posts"
+        payload = {"title": title, "content": content, "excerpt": excerpt, "slug": slug, "categories": categories, "tags": tags, "featured_media": featured_media, "status": "publish"}  # release-gate
+
+        try:
+            response = await self._make_request(
+                method="POST", url=url, auth=self.auth, json=payload, max_attempts=1
+            )
+        except BlogEngineHTTPError as e:
+            self.logger.error("wp_release_publish_failed", post_id=post_id, error=e.message)
+            raise
+
+        data = response.json()
+        if data.get("status") != "publish":
+            raise RuntimeError(
+                f"WordPress returned status '{data.get('status')}' for release {post_id} "
+                f"after a publish request; check the post in WordPress now"
+            )
+        self.logger.info("wp_release_published", post_id=post_id, wp_post_id=data.get("id"))
+        return {
+            "wp_post_id": data["id"],
+            "wp_url": data.get("link", ""),
+            "status": data["status"],
+            "date_gmt": data.get("date_gmt", ""),
+        }
+
     async def upload_media(self, path: str, alt: str) -> int:
         """
         Upload an image file to the WordPress media library and set its alt

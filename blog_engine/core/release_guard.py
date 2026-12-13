@@ -168,26 +168,35 @@ def check_bundle(meta, html_text, evidence, terms, names=None) -> list[str]:
         ("post.html (text, spaced)", " ".join(parser.nodes)),
     ]
 
+    out.extend(scan_sources(published, terms, extra_secret_sources=[("evidence.md", evidence)]))
+    return list(dict.fromkeys(out))
+
+
+def scan_sources(sources, terms, extra_secret_sources=()) -> list[str]:
+    """
+    Deny terms, secret patterns and published-field patterns over (label, text)
+    sources. An empty term list is itself a failure. Also used on the rendered
+    public page by the post-check.
+    """
+    out = []
     clean_terms = [t for t in (terms or []) if t]
     if not clean_terms:
         out.append("policy/denylist.txt line 1: missing or has no terms (fails closed)")
     for term in clean_terms:
         pat = re.compile(r"(?<!\w)" + re.escape(term) + r"(?!\w)", re.IGNORECASE)
-        for label, text in published:
+        for label, text in sources:
             _scan(label, text, "deny term matched", pat, out)
-
     for rule, pat in _SECRET_PATTERNS:
-        for label, text in published + [("evidence.md", evidence)]:
+        for label, text in list(sources) + list(extra_secret_sources):
             _scan(label, text, rule, pat, out)
     for rule, pat in _PUBLISHED_PATTERNS:
-        for label, text in published:
+        for label, text in sources:
             _scan(label, text, rule, pat, out)
-    for label, text in published:
+    for label, text in sources:
         for n, line in enumerate(text.splitlines() or [""], 1):
             if _has_private_ip(line):
                 out.append(f"{label} line {n}: private or carrier-grade-NAT IPv4 address")
-
-    return list(dict.fromkeys(out))
+    return out
 
 
 def parse_terms(text) -> list[str]:
