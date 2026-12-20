@@ -89,7 +89,7 @@ def test_handler_schedule_post_refuses_and_never_calls_wordpress():
     handler = _handler()
     handler._make_request = AsyncMock()
 
-    with pytest.raises(ValueError, match="release publish"):
+    with pytest.raises(ValueError, match="release schedule"):
         asyncio.run(handler.schedule_post("dev-001", 5, _iso(timedelta(days=3))))
 
     handler._make_request.assert_not_called()
@@ -98,7 +98,7 @@ def test_handler_schedule_post_refuses_and_never_calls_wordpress():
 def test_calendar_schedule_post_refuses_and_points_at_release_publish():
     from blog_engine.tools import calendar
 
-    with pytest.raises(ValueError, match="release publish"):
+    with pytest.raises(ValueError, match="release schedule"):
         asyncio.run(calendar.schedule_post("dev-001"))
 
 
@@ -117,15 +117,37 @@ def test_calendar_schedule_post_is_not_an_mcp_tool():
 
 
 
-def test_no_module_sends_future_or_carries_the_scheduling_marker():
-    offenders = []
+def test_future_status_is_sent_only_by_the_one_gated_schedule_line():
+    """Replaces 'no module sends future': exactly one future-status line, tagged release-gate:schedule."""
+    found = []
     for path in sorted(_PKG_DIR.rglob("*.py")):
         for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             if _MARKER in line:
-                offenders.append(f"{path.name}:{n}: marker")
-            if "future" in line and re.search(r"['\"]status['\"]\s*:\s*['\"]future['\"]", line):
-                offenders.append(f"{path.name}:{n}: {line.strip()}")
+                found.append(f"{path.name}:{n}: old marker")
+            if "# read-only filter" in line:
+                continue
+            if re.search(r"['\"]status['\"]\s*:\s*['\"]future['\"]", line):
+                found.append((path.name, line.rstrip().endswith("# release-gate:schedule")))
+    assert found == [("wordpress.py", True)], found
+
+
+def test_no_module_sends_future_or_carries_the_scheduling_marker():
+    """Restored name: the old marker is gone; the only future-status line is the one gated sender."""
+    offenders, gated = [], []
+    for path in sorted(_PKG_DIR.rglob("*.py")):
+        rel = path.relative_to(_PKG_DIR).as_posix()
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if _MARKER in line:
+                offenders.append(f"{rel}:{n}: marker")
+            if "# read-only filter" in line:
+                continue
+            if re.search(r"['\"]status['\"]\s*:\s*['\"]future['\"]", line):
+                if line.rstrip().endswith("# release-gate:schedule"):
+                    gated.append(rel)
+                else:
+                    offenders.append(f"{rel}:{n}: {line.strip()}")
     assert not offenders, offenders
+    assert gated == ["api/wordpress.py"], gated
 
 
 def test_only_release_module_calls_publish_release():
@@ -135,3 +157,53 @@ def test_only_release_module_calls_publish_release():
         if ".publish_release(" in p.read_text(encoding="utf-8")
     }
     assert callers == {"core/release.py"}
+
+
+def test_only_release_modules_call_the_gated_senders():
+    def callers(name):
+        return {p.relative_to(_PKG_DIR).as_posix() for p in _PKG_DIR.rglob("*.py")
+                if f".{name}(" in p.read_text(encoding="utf-8")}
+    assert callers("publish_release") == {"core/release.py"}
+    assert callers("schedule_release") == {"core/release_schedule.py"}
+
+
+# --- the gated sender and the authenticated future read ----------------------------------
+
+def _gated_handler(payload, pages=None):
+    h = _handler()
+    h._make_request = AsyncMock(side_effect=[_response(p) for p in (pages or [payload])])
+    return h
+
+
+def _kw(date):
+    return dict(post_id="p", title="t", content="c", excerpt="e", slug="s", categories=[1], tags=[2],
+                featured_media=3, date=date)
+
+
+def test_schedule_release_sends_future_once_and_checks_the_answer():
+    date = _iso(timedelta(days=3))
+    h = _gated_handler({"id": 9, "status": "future", "date_gmt": date, "link": "u"})
+    out = asyncio.run(h.schedule_release(**_kw(date)))
+    assert out["status"] == "future"
+    call = h._make_request.await_args
+    assert call.kwargs["max_attempts"] == 1 and call.kwargs["json"]["status"] == "future"
+    assert call.kwargs["json"]["date_gmt"] == date and h._make_request.await_count == 1
+
+
+def test_schedule_release_refuses_a_wrong_answer_and_a_near_date():
+    date = _iso(timedelta(days=3))
+    h = _gated_handler({"id": 9, "status": "publish", "date_gmt": date})
+    with pytest.raises(RuntimeError, match="check the post"):
+        asyncio.run(h.schedule_release(**_kw(date)))
+    h = _gated_handler({})
+    with pytest.raises(ValueError, match="immediately"):
+        asyncio.run(h.schedule_release(**_kw(_iso(timedelta(minutes=5)))))
+    h._make_request.assert_not_called()
+
+
+def test_list_future_posts_is_authenticated_and_pages():
+    page1 = [{"id": i} for i in range(100)]
+    h = _gated_handler(None, pages=[page1, [{"id": 100}]])
+    assert len(asyncio.run(h.list_future_posts())) == 101
+    for call in h._make_request.await_args_list:
+        assert call.kwargs["auth"] == ("user", "app-pass") and call.kwargs["params"]["status"] == "future"

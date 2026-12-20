@@ -142,6 +142,25 @@ class FakeWP:
         self.upload_media = AsyncMock(return_value=55)
         self.update_post = AsyncMock(side_effect=self._update)
         self.post = None
+        self.future = []        # scheduled posts WordPress "has"
+        self.stored = {}        # wp id -> authenticated post dict (for get_post)
+        self.schedule_release = AsyncMock(side_effect=self._schedule)
+        self.list_future_posts = AsyncMock(side_effect=self._list_future)
+        self.get_post = AsyncMock(side_effect=self._get)
+
+    async def _list_future(self):
+        return list(self.future)
+
+    async def _get(self, wp_id):
+        return self.stored[wp_id]
+
+    async def _schedule(self, **kw):
+        post = dict(self.post_template or rendered(), status="future", date_gmt=kw["date"])
+        self.stored[77] = post
+        self.future.append({"id": 77, "slug": kw["slug"], "status": "future", "date_gmt": kw["date"]})
+        return {"wp_post_id": 77, "wp_url": "https://blog.example.com/x/", "status": "future"}
+
+    post_template = None
 
     async def _publish(self, **kw):
         if self.public is not None and self.post is not None:
@@ -150,7 +169,11 @@ class FakeWP:
 
     async def _update(self, post_id, wp_post_id, fields):
         assert fields == {"status": "draft"}
-        self.public.live.pop(wp_post_id, None)
+        if self.public is not None:
+            self.public.live.pop(wp_post_id, None)
+        if wp_post_id in self.stored:
+            self.stored[wp_post_id] = dict(self.stored[wp_post_id], status="draft")
+        self.future = [p for p in self.future if p["id"] != wp_post_id]
         return {"wp_post_id": wp_post_id, "wp_url": ""}
 
 
