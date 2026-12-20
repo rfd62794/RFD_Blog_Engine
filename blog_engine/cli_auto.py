@@ -23,13 +23,15 @@ def auto():
 @auto.command("run")
 @_releases
 @_auto_dir
+@click.option("--content-repo", envvar="BLOG_CONTENT_REPO", default=None,
+              help="owner/name that origin must be (env BLOG_CONTENT_REPO); required with --apply.")
 @click.option("--apply", "do_apply", is_flag=True, default=False,
               help="Push the draft PR and consume the shas (needs the switch on). Default: dry run.")
 @click.option("--schedule", "do_schedule", is_flag=True, default=False,
               help="First schedule merged, reviewed drafts through the gated `release schedule` path.")
 @click.option("--state-dir", envvar="BLOG_AGENTFLOW_STATE", default=None)
 @click.option("--data-dir", default="data/releases", show_default=True)
-def auto_run_cmd(releases_repo, auto_dir, do_apply, do_schedule, state_dir, data_dir):
+def auto_run_cmd(releases_repo, auto_dir, content_repo, do_apply, do_schedule, state_dir, data_dir):
     """Collect merged personal-repo changes and open at most one DRAFT PR per ET day."""
     from blog_engine.core import auto_collect, auto_run
     from blog_engine.core.release import Refusal, _now
@@ -47,7 +49,7 @@ def auto_run_cmd(releases_repo, auto_dir, do_apply, do_schedule, state_dir, data
             wp=wp, public=public, now=_now(), slots=slots))
     try:
         for line in auto_run.run(releases_repo=releases_repo, auto_dir=auto_dir, gh=auto_collect.run_gh,
-                                 now=_now(), apply=do_apply):
+                                 now=_now(), apply=do_apply, content_repo=content_repo):
             click.echo(line)
     except Refusal as e:
         click.echo(f"REFUSED: {e}")

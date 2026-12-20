@@ -72,6 +72,9 @@ def validate_policy(policy, terms) -> None:
     """Refuse the whole run unless every repo is an explicit personal, non-denied repo."""
     if not isinstance(policy, dict) or not isinstance(policy.get("owner"), str) or not policy["owner"]:
         raise Refusal("auto policy: missing or unreadable (policy/sources.toml)")
+    authors = policy.get("authors", [])
+    if not isinstance(authors, list) or not all(isinstance(a, str) and a for a in authors):
+        raise Refusal("auto policy: authors must be a list of account names")
     groups = policy.get("group")
     if not isinstance(groups, list) or not groups:
         raise Refusal("auto policy: no groups")
@@ -89,6 +92,12 @@ def validate_policy(policy, terms) -> None:
                 raise Refusal("auto policy: a repo matches the denylist (or the denylist is empty)")
 
 
+def policy_authors(policy) -> set:
+    """Accounts whose work may be used: policy `authors`, default just the owner."""
+    names = policy.get("authors") or [policy["owner"]]
+    return {n.lower() for n in names if isinstance(n, str)}
+
+
 # --- text hygiene ------------------------------------------------------------------
 
 def clean(text, limit) -> str:
@@ -104,10 +113,16 @@ def _meaningful(subject) -> bool:
 
 # --- collection --------------------------------------------------------------------
 
-def _collect_repo(repo, since, gh, used) -> list[Item]:
+def _mine(record, authors) -> bool:
+    """Only the owner's own account(s); a missing or foreign author is dropped (fail closed)."""
+    login = (record.get("author") or {}).get("login")
+    return isinstance(login, str) and login.lower() in authors
+
+
+def _collect_repo(repo, since, gh, used, authors) -> list[Item]:
     """Raw items (guarded and cleaned by collect)."""
     prs = json.loads(gh(["pr", "list", "-R", repo, "--state", "merged", "--limit", "50",
-                         "--json", "number,title,body,mergedAt,mergeCommit"]))
+                         "--json", "number,title,body,mergedAt,mergeCommit,author"]))
     commits = json.loads(gh(["api", "-X", "GET", f"repos/{repo}/commits",
                              "-f", f"since={since.strftime('%Y-%m-%dT%H:%M:%SZ')}", "-f", "per_page=100"]))
     items, pr_oids = [], set()
@@ -117,14 +132,15 @@ def _collect_repo(repo, since, gh, used) -> list[Item]:
             pr_oids.add(oid)
         merged = datetime.fromisoformat(p["mergedAt"].replace("Z", "+00:00")) if p.get("mergedAt") else None
         key = oid or f"pr:{repo}#{p['number']}"
-        if merged is None or merged < since or key in used or not _meaningful(p.get("title", "")):
+        if (merged is None or merged < since or key in used or not _mine(p, authors)
+                or not _meaningful(p.get("title", ""))):
             continue
         items.append(Item(repo, "pr", f"{repo}#{p['number']}", key,
                           p["title"], p.get("body") or ""))
     for c in commits:
         sha, message = c["sha"], c["commit"]["message"]
         subject, _, rest = message.partition("\n")
-        if sha in used or sha in pr_oids or not _meaningful(subject):
+        if sha in used or sha in pr_oids or not _mine(c, authors) or not _meaningful(subject):
             continue
         items.append(Item(repo, "commit", f"{repo}@{sha[:7]}", sha, subject, rest))
     return items
@@ -134,6 +150,7 @@ def collect(policy, terms, gh, used, now) -> Collected:
     """Material from every group; a gh error skips that whole group. Items are guard-checked."""
     validate_policy(policy, terms)
     since, out = now - timedelta(days=LOOKBACK_DAYS), Collected()
+    authors = policy_authors(policy)
     for g in policy["group"]:
         found = []
         try:
@@ -143,7 +160,7 @@ def collect(policy, terms, gh, used, now) -> Collected:
                     raise Refusal("auto policy: a repo is a fork; refusing the whole run")
                 if info.get("private"):
                     out.private_repos.append(repo)
-                found += _collect_repo(repo, since, gh, used)
+                found += _collect_repo(repo, since, gh, used, authors)
         except Refusal:
             raise
         except Exception:

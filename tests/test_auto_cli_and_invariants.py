@@ -13,7 +13,8 @@ from click.testing import CliRunner
 from blog_engine.cli import cli
 
 PKG = Path(__file__).parent.parent / "blog_engine"
-AUTO_FILES = ["core/auto_collect.py", "core/auto_draft.py", "core/auto_run.py", "core/auto_schedule.py", "cli_auto.py"]
+AUTO_FILES = ["core/auto_collect.py", "core/auto_draft.py", "core/auto_run.py", "core/auto_pr.py",
+              "core/auto_lock.py", "core/auto_schedule.py", "cli_auto.py"]
 
 
 def test_auto_is_off_by_default_and_switches(tmp_path):
