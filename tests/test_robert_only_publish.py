@@ -423,3 +423,17 @@ def test_both_gated_senders_are_never_retried():
     for name in ("publish_release", "schedule_release"):
         body = text.split(f"async def {name}(")[1].split("    async def ")[0]
         assert body.count("auth=self.auth, json=payload, max_attempts=1") == 1, name
+
+
+def test_release_gate_is_one_line_in_wordpress_and_called_only_by_release():
+    """Restored name: exactly one publish-tagged line, in api/wordpress.py; only core/release.py calls it."""
+    marked, callers = [], set()
+    for path in sorted(_PKG_DIR.rglob("*.py")):
+        rel = path.relative_to(_PKG_DIR).as_posix()
+        for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if _RELEASE_GATE_MARKER in line and line.split(_RELEASE_GATE_MARKER)[1].strip() == ":publish":
+                marked.append(f"{rel}:{lineno}")
+            if ".publish_release(" in line:
+                callers.add(rel)
+    assert len(marked) == 1 and marked[0].startswith("api/wordpress.py:"), marked
+    assert callers == {"core/release.py"}, callers

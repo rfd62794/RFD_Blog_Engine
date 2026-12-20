@@ -131,6 +131,34 @@ def test_future_status_is_sent_only_by_the_one_gated_schedule_line():
     assert found == [("wordpress.py", True)], found
 
 
+def test_no_module_sends_future_or_carries_the_scheduling_marker():
+    """Restored name: the old marker is gone; the only future-status line is the one gated sender."""
+    offenders, gated = [], []
+    for path in sorted(_PKG_DIR.rglob("*.py")):
+        rel = path.relative_to(_PKG_DIR).as_posix()
+        for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            if _MARKER in line:
+                offenders.append(f"{rel}:{n}: marker")
+            if "# read-only filter" in line:
+                continue
+            if re.search(r"['\"]status['\"]\s*:\s*['\"]future['\"]", line):
+                if line.rstrip().endswith("# release-gate:schedule"):
+                    gated.append(rel)
+                else:
+                    offenders.append(f"{rel}:{n}: {line.strip()}")
+    assert not offenders, offenders
+    assert gated == ["api/wordpress.py"], gated
+
+
+def test_only_release_module_calls_publish_release():
+    callers = {
+        p.relative_to(_PKG_DIR).as_posix()
+        for p in _PKG_DIR.rglob("*.py")
+        if ".publish_release(" in p.read_text(encoding="utf-8")
+    }
+    assert callers == {"core/release.py"}
+
+
 def test_only_release_modules_call_the_gated_senders():
     def callers(name):
         return {p.relative_to(_PKG_DIR).as_posix() for p in _PKG_DIR.rglob("*.py")
