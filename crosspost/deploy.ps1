@@ -12,7 +12,7 @@ param(
   [Parameter(Mandatory = $true)][string]$Project,
   [Parameter(Mandatory = $true)][string]$Region,
   [string]$AlertEmail = '<ALERT_EMAIL>',
-  [string]$Since = '2026-11-29T00:00:00',
+  [string]$Since = '2026-12-23T00:00:00',
   [switch]$Live,
   [switch]$Apply
 )

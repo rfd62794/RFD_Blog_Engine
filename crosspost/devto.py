@@ -11,6 +11,16 @@ MAX_TAGS = 4
 MAX_RETRIES = 3
 
 
+def normalize_url(url: str) -> str:
+    """Compare canonical URLs without caring about a trailing slash or the host's case."""
+    url = url.strip()
+    scheme, sep, rest = url.partition("://")
+    if sep:
+        host, slash, path = rest.partition("/")
+        url = f"{scheme.lower()}://{host.lower()}{slash}{path}"
+    return url.rstrip("/")
+
+
 def normalize_tags(tags: list[str]) -> list[str]:
     """Dev.to tags are alphanumeric: strip everything else, keep four (as DevToHandler does)."""
     out: list[str] = []
@@ -31,7 +41,17 @@ class DevTo:
         return {"api-key": self._key, "Accept": "application/vnd.forem.api-v1+json"}
 
     def own_canonical_urls(self) -> set[str]:
-        urls: set[str] = set()
+        """Canonical URLs (normalised) of the account's own articles, drafts included."""
+        return set(self.own_articles())
+
+    def own_articles(self) -> dict[str, dict]:
+        """Map normalised canonical URL -> {"id", "published"} for the account's own articles.
+
+        `articles/me/all` lists published and unpublished articles. When one URL has several
+        articles, a published one wins, so a live copy always counts as "already on Dev.to".
+        A row without a `published` field is treated as published (the safe reading).
+        """
+        found: dict[str, dict] = {}
         page = 1
         while True:
             r = self.http.request(
@@ -42,10 +62,15 @@ class DevTo:
                 raise CrosspostError(f"Dev.to article list failed (HTTP {r.status_code})")
             rows = r.json()
             if not rows:
-                return urls
+                return found
             for a in rows:
-                if a.get("canonical_url"):
-                    urls.add(a["canonical_url"])
+                url = a.get("canonical_url")
+                if not url:
+                    continue
+                key = normalize_url(url)
+                row = {"id": a.get("id"), "published": a.get("published", True) is not False}
+                if key not in found or (row["published"] and not found[key]["published"]):
+                    found[key] = row
             page += 1
 
     def create(self, title: str, body_markdown: str, tags: list[str], canonical_url: str) -> dict:
@@ -53,10 +78,16 @@ class DevTo:
             "title": title, "body_markdown": body_markdown, "published": True,
             "canonical_url": canonical_url, "tags": normalize_tags(tags),
         }}
+        return self._send("POST", f"{_BASE}/articles", payload, "create")
+
+    def publish_draft(self, article_id: int) -> dict:
+        """Publish one of the account's own unpublished articles, leaving its content as is."""
+        payload = {"article": {"published": True}}
+        return self._send("PUT", f"{_BASE}/articles/{int(article_id)}", payload, "publish")
+
+    def _send(self, method: str, url: str, payload: dict, what: str) -> dict:
         for attempt in range(MAX_RETRIES + 1):
-            r = self.http.request(
-                "POST", f"{_BASE}/articles", headers=self._headers(), json=payload
-            )
+            r = self.http.request(method, url, headers=self._headers(), json=payload)
             if r.status_code == 429 and attempt < MAX_RETRIES:
                 try:
                     wait = float(r.headers.get("Retry-After", "30"))
@@ -65,9 +96,9 @@ class DevTo:
                 self.sleep(min(max(wait, 1.0), 120.0))
                 continue
             if r.status_code not in (200, 201):
-                raise CrosspostError(f"Dev.to create failed (HTTP {r.status_code})")
+                raise CrosspostError(f"Dev.to {what} failed (HTTP {r.status_code})")
             data = r.json()
             if "id" not in data:
-                raise CrosspostError("Dev.to create returned no article id")
+                raise CrosspostError(f"Dev.to {what} returned no article id")
             return {"id": data["id"], "url": data.get("url", "")}
-        raise CrosspostError("Dev.to create failed (HTTP 429)")
+        raise CrosspostError(f"Dev.to {what} failed (HTTP 429)")

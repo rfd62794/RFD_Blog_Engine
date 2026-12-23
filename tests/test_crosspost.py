@@ -28,9 +28,13 @@ def mk_post(pid, date, status="publish", content="<p>Hello</p>", tags=(1,)):
 
 
 class FakeHttp:
-    def __init__(self, posts=(), remote=(), tags=None, create_status=201, create_responses=None):
+    def __init__(self, posts=(), remote=(), tags=None, create_status=201, create_responses=None,
+                 drafts=(), publish_status=200):
         self.posts = {p["id"]: p for p in posts}
         self.remote = list(remote)
+        self.drafts = dict(drafts)  # canonical url -> unpublished Dev.to article id
+        self.publish_status = publish_status
+        self.publishes = []
         self.tags = tags or {1: "Compliance", 2: "my-tag", 3: "a_b", 4: "d", 5: "e", 6: "f"}
         self.create_status = create_status
         self.create_responses = list(create_responses or [])
@@ -63,8 +67,18 @@ class FakeHttp:
         if url.endswith("/articles/me/all"):
             assert kw["headers"]["api-key"] == KEY
             page = params["page"]
-            return httpx.Response(200, json=[{"canonical_url": u} for u in self.remote]
-                                  if page == 1 else [])
+            rows = [{"canonical_url": u} for u in self.remote]
+            rows += [{"id": i, "canonical_url": u, "published": False}
+                     for u, i in self.drafts.items()]
+            return httpx.Response(200, json=rows if page == 1 else [])
+        if method == "PUT" and "/api/articles/" in url:
+            assert kw["headers"]["api-key"] == KEY
+            aid = int(url.rsplit("/", 1)[1])
+            assert kw["json"] == {"article": {"published": True}}
+            self.publishes.append(aid)
+            if self.publish_status != 200:
+                return httpx.Response(self.publish_status, json={"error": "x"})
+            return httpx.Response(200, json={"id": aid, "url": f"https://dev.to/x/{aid}"})
         if method == "POST" and url.endswith("/api/articles"):
             self.creates.append(kw["json"]["article"])
             if self.create_responses:
@@ -354,3 +368,56 @@ def test_gcs_ledger_precondition():
     with pytest.raises(LedgerConflict):
         led.save({"entries": [2]}, gen)  # stale generation
     assert led.load() == ({"entries": [1]}, gen2)
+
+
+# ---- an unpublished Dev.to draft already points at the post
+def test_existing_draft_is_published_not_duplicated(env):
+    link = "https://blog.example/2/"
+    http = FakeHttp([mk_post(2, "2026-12-01T00:00:00")], drafts={link: 5343597})
+    assert "published existing Dev.to draft" in go(env, http)
+    assert http.creates == []
+    assert http.publishes == [5343597]
+    entries = ledger_of(env)
+    assert entries[0]["status"] == "done" and entries[0]["devto_draft"] is True
+    assert entries[0]["devto_id"] == 5343597
+    go(env, http)  # the ledger now covers it: nothing more is sent
+    assert http.publishes == [5343597] and http.creates == []
+
+
+def test_existing_draft_matches_without_trailing_slash(env):
+    http = FakeHttp([mk_post(2, "2026-12-01T00:00:00")],
+                    drafts={"https://BLOG.example/2": 77})
+    go(env, http)
+    assert http.publishes == [77] and http.creates == []
+
+
+def test_existing_draft_dry_run_sends_nothing(env, caplog):
+    env["CROSSPOST_LIVE"] = "0"
+    http = FakeHttp([mk_post(2, "2026-12-01T00:00:00")], drafts={"https://blog.example/2/": 77})
+    with caplog.at_level(logging.INFO, logger="crosspost"):
+        go(env, http)
+    assert http.publishes == [] and http.creates == []
+    assert "would publish existing Dev.to draft 77" in caplog.text
+
+
+def test_failed_draft_publish_leaves_no_ledger_entry(env):
+    http = FakeHttp([mk_post(2, "2026-12-01T00:00:00")],
+                    drafts={"https://blog.example/2/": 77}, publish_status=500)
+    with pytest.raises(CrosspostError):
+        go(env, http)
+    assert ledger_of(env) == []
+    assert http.creates == []
+
+
+def test_published_copy_wins_over_draft(env):
+    link = "https://blog.example/2/"
+    http = FakeHttp([mk_post(2, "2026-12-01T00:00:00")], remote=[link], drafts={link: 77})
+    go(env, http)
+    assert http.publishes == [] and http.creates == []
+
+
+def test_backfill_never_publishes_a_draft(env):
+    set_backfill(env, [5])
+    http = FakeHttp([mk_post(5, "2026-10-01T00:00:00")], drafts={"https://blog.example/5/": 77})
+    assert go(env, http) == "nothing to copy"
+    assert http.publishes == [] and http.creates == []

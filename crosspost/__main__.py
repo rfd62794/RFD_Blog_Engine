@@ -9,7 +9,7 @@ import time
 from datetime import datetime, timezone
 
 from .convert import html_to_markdown
-from .devto import DevTo
+from .devto import DevTo, normalize_url
 from .errors import CrosspostError, LedgerConflict
 from .ledger import open_ledger
 from .wordpress import WordPress
@@ -70,17 +70,30 @@ def run(env: dict, http, now: datetime | None = None, sleep=time.sleep) -> str:
                 f"ledger has an unfinished entry for post {e['wp_id']}; check Dev.to, then fix it"
             )
 
-    remote = devto.own_canonical_urls()
+    remote = devto.own_articles()
+
+    def on_devto(p: dict) -> dict | None:
+        return remote.get(normalize_url(p["link"]))
 
     def done(p: dict) -> bool:
-        return p["id"] in copied_ids or p["link"] in copied_links or p["link"] in remote
+        if p["id"] in copied_ids or p["link"] in copied_links:
+            return True
+        art = on_devto(p)
+        return art is not None and art["published"]
 
-    chosen, backfill = None, False
+    # A new post may already have an unpublished Dev.to article pointing at it (a draft made
+    # by hand ahead of the blog date). Publishing that draft, instead of creating a second
+    # article, keeps exactly one copy on Dev.to. Backfill never publishes such a draft.
+    chosen, backfill, draft = None, False, None
     for p in wp.new_posts(since):
-        if not done(p):
-            chosen = p
-            break
-        log.info("skip post %s: already copied", p["id"])
+        if done(p):
+            log.info("skip post %s: already copied", p["id"])
+            continue
+        chosen = p
+        art = on_devto(p)
+        if art is not None and art.get("id") is not None:
+            draft = art
+        break
 
     if chosen is None:
         ids, every_days = load_backfill(env.get("BACKFILL_FILE", DEFAULT_BACKFILL))
@@ -97,8 +110,8 @@ def run(env: dict, http, now: datetime | None = None, sleep=time.sleep) -> str:
                 if p is None:
                     log.info("skip listed post %s: not publicly readable", pid)
                     continue
-                if done(p):
-                    log.info("skip listed post %s: already copied", pid)
+                if done(p) or on_devto(p) is not None:
+                    log.info("skip listed post %s: already on Dev.to", pid)
                     continue
                 chosen, backfill = p, True
                 break
@@ -111,8 +124,12 @@ def run(env: dict, http, now: datetime | None = None, sleep=time.sleep) -> str:
     tags = wp.tag_names(chosen["tag_ids"])
     kind = "backfill" if backfill else "new"
     if not live:
-        log.info("DRY RUN: would create %s article %r (post %s) tags=%s canonical=%s",
-                 kind, title, chosen["id"], tags[:4], chosen["link"])
+        if draft is not None:
+            log.info("DRY RUN: would publish existing Dev.to draft %s for %r (post %s) "
+                     "canonical=%s", draft["id"], title, chosen["id"], chosen["link"])
+        else:
+            log.info("DRY RUN: would create %s article %r (post %s) tags=%s canonical=%s",
+                     kind, title, chosen["id"], tags[:4], chosen["link"])
         return "dry run: nothing written"
 
     # Claim the post in the ledger first (generation precondition), then create.
@@ -120,8 +137,13 @@ def run(env: dict, http, now: datetime | None = None, sleep=time.sleep) -> str:
              "status": "pending", "created_at": now.isoformat()}
     entries.append(entry)
     generation = ledger.save(data, generation)  # LedgerConflict => nothing was created
+    if draft is not None:
+        entry["devto_draft"] = True
     try:
-        article = devto.create(title, body, tags, chosen["link"])
+        if draft is not None:
+            article = devto.publish_draft(draft["id"])
+        else:
+            article = devto.create(title, body, tags, chosen["link"])
     except Exception:
         entries.remove(entry)
         try:
@@ -131,6 +153,8 @@ def run(env: dict, http, now: datetime | None = None, sleep=time.sleep) -> str:
         raise
     entry.update(status="done", devto_id=article["id"], devto_url=article["url"])
     ledger.save(data, generation)
+    if draft is not None:
+        return f"published existing Dev.to draft for post {chosen['id']}"
     return f"created {kind} article for post {chosen['id']}"
 
 

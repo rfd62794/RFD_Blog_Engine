@@ -9,6 +9,10 @@ REST API (no credential, no writes) and creates **at most one** Dev.to article p
 1. New posts: published posts with `date_gmt` on or after `CROSSPOST_SINCE`, newest first.
    A post already in the ledger, or whose link is already a `canonical_url` among the
    account's own Dev.to articles, is skipped.
+   If the only Dev.to article pointing at a new post is an **unpublished draft** (for
+   example one made by hand ahead of the blog date), the job publishes that draft instead
+   of creating a second article, so exactly one copy goes out. Canonical URLs are compared
+   without a trailing slash or host case. Backfill never publishes a draft.
 2. Slow roll-out: if there is no new post, and `every_days` have passed since the last
    backfill entry in the ledger, the next id in `backfill.json` that is still public and
    not yet on Dev.to is copied. It opens with
@@ -25,7 +29,7 @@ REST API (no credential, no writes) and creates **at most one** Dev.to article p
 
 | Name | Meaning |
 |---|---|
-| `CROSSPOST_SINCE` | Required. Older posts are never copied. First value `2026-11-29T00:00:00`. |
+| `CROSSPOST_SINCE` | Required. Older posts are never copied. Go-live value `2026-12-23T00:00:00` (posts published before go-live go through `backfill.json` instead, so switching on does not copy a month of posts in a row). |
 | `CROSSPOST_LIVE` | `1` to publish. Anything else is a dry run: logs only, writes nothing. |
 | `LEDGER_URI` | Required. `gs://bucket/object.json`, or `file:/path` for local tests. |
 | `DEVTO_API_KEY` | Required. Mounted from Secret Manager; never logged. |
