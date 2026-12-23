@@ -127,3 +127,21 @@ Added 2026-11-04 to refill the queue after the last scheduled post went out Nov 
 | `drafts/wasm-game-itch-iframe-sizing.md` | How to size a Rust WASM game for an itch.io embed (and make fullscreen work) | client | draft, needs Robert's read |
 | `drafts/why-i-priced-it-at-4-99.md` | Why I priced my mobile idle game at $4.99 with no ads | dev | draft, has a note for Robert to settle first (content guard blocks it until cleared) |
 | `drafts/zero-dependency-json-logging.md` | How to get JSON logs in Python with no dependencies | client | draft, needs Robert's read |
+
+
+## December 2026 drafts, batch 4 (10 posts)
+
+Added 2026-12-22. Mined from VoidDrift's decision records, RFDGameStudio's decision records and Miyoo host docs, and the tcpa-hours rule data. Each file's `source:` front matter names where its claims come from. Checked against the live blog and the drafts above for repeats. Same guardrails: no employer, client or employer-tool names; calling-rules posts carry the not-legal-advice note.
+
+| File | Title | Lane | Status |
+|---|---|---|---|
+| `drafts/bevy-android-flicker-present-mode-fifo.md` | Bevy on Android flickering with 'Can't acquire next buffer': set PresentMode::Fifo | client | draft, needs Robert's read |
+| `drafts/bevy-events-one-frame-late.md` | Why your Bevy event is handled one frame late, and when it matters | client | draft, needs Robert's read |
+| `drafts/calls-during-a-state-of-emergency.md` | Can you make sales calls during a state of emergency? Louisiana and New York say no | client | draft, needs Robert's read |
+| `drafts/collision-should-not-know-what-it-looks-like.md` | I gave my game prettier characters and locked collision out of it | dev | draft, needs Robert's read |
+| `drafts/faster-framebuffer-copy-arm-neon.md` | Copying frames to a handheld's framebuffer: what I measured, and why NEON won | client | draft, needs Robert's read |
+| `drafts/game-on-a-handheld-proof-without-hands.md` | My game runs on a retro handheld, and I proved it without touching the device | dev | draft, needs Robert's read |
+| `drafts/one-drone-state-machine.md` | My game had two kinds of drones. I made one of them illegal. | dev | draft, needs Robert's read |
+| `drafts/three-calls-in-24-hours-state-caps.md` | Which states limit sales calls to 3 in 24 hours, and how to count them | client | draft, needs Robert's read |
+| `drafts/tutorial-popups-that-show-once.md` | How to make tutorial popups show once and never stack, in any game | client | draft, needs Robert's read |
+| `drafts/yuka-fsm-without-its-steering.md` | How I added behavior states to my fish simulation with Yuka, without using its steering | client | draft, needs Robert's read |
