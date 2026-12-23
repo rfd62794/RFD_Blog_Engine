@@ -10,7 +10,7 @@ import yaml
 
 from blog_engine.infra.db_manager import DBManager
 from blog_engine.infra.logger import get_logger
-from blog_engine.api.wordpress import WordPressHandler
+from blog_engine.api.wordpress import SCHEDULING_DISABLED_MESSAGE, WordPressHandler
 from blog_engine.core.inventory import InventoryManager, INVENTORY_DIR
 
 logger = get_logger(__name__)
@@ -90,6 +90,15 @@ async def reschedule_post(post_id: str, new_date: str) -> dict:
         "new_date": new_date,
         "status": "rescheduled",
     }
+
+
+async def schedule_post(post_id: str) -> dict:
+    """
+    Disabled (not registered as an MCP tool). A WordPress `future` post is
+    published by WordPress cron on its own, bypassing the release gate, so the
+    engine no longer schedules. Always raises, pointing at `release publish`.
+    """
+    raise ValueError(SCHEDULING_DISABLED_MESSAGE)
 
 
 async def get_full_calendar(status_filter: str = None) -> list:

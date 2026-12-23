@@ -221,7 +221,7 @@ milestones:
     - test: uv run --extra dev pytest -q
   - id: M6.3
     title: Coordinate final cross-site journey validation with the site repo
-    kind: test
+    kind: tests
     size: S
     value: 4
     needs: [M6.2]
@@ -233,7 +233,7 @@ milestones:
 - id: M7
   title: Real-voice pipeline - typed posts, sourced claims, review gates
   status: pending
-  detail: Designed with Robert 2026-10-11; full plan docs/plans/2026-10-11-real-voice-pipeline.md. Six post-type templates as data, deterministic source packs (GitHub + scheduled interviews), and a draft review gate that treats style tells as warnings and verifiable facts as the hard gate.
+  # Designed with Robert 2026-10-11; full plan docs/plans/2026-10-11-real-voice-pipeline.md. Six post-type templates as data, deterministic source packs (GitHub + scheduled interviews), and a draft review gate that treats style tells as warnings and verifiable facts as the hard gate.
   exit:
   - test: uv run pytest -q
   steps:
@@ -277,7 +277,7 @@ milestones:
     needs: [M7.1, M7.2]
     status: pending
     directive: docs/directives/Blog_Pack_Only_Generation_Directive.md
-    detail: generate() requires a pack when the template demands it; model cites [S#] per claim; post-render strips citations into a claim ledger; bogus refs fail closed via [ROBERT: verify] + content_guard.
+    detail: 'generate() requires a pack when the template demands it; model cites [S#] per claim; post-render strips citations into a claim ledger; bogus refs fail closed via [ROBERT: verify] + content_guard.'
     accept:
     - test: uv run pytest -q
   - id: M7.5

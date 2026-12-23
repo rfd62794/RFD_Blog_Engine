@@ -1,244 +1,161 @@
 /*
 Theme Name: RFD Blog
 Template: twentytwentyfive
-Version: 0.1.0
+Version: 2.0.2
+Requires at least: 6.4
+Requires PHP: 8.0
+Text Domain: rfd-blog
 Author: Robert Dugger
-Description: Child theme carrying the RFD Arcade token system onto the blog:
-dark surface, electric-cyan primary, glass header, mono nav, and
-lane-coloured post cards.
+Description: Child theme on the RFD site kit v2.0.1: one look across all four doors (Consulting, Blog,
+Arcade, Play). Dark by default, light supported, one accent (Emerald, from the shared site-tokens.css),
+Inter / Sora / JetBrains Mono. All colours, spacing and type come from assets/site-kit/tokens.css and the
+shared https://rfditservices.com/site-tokens.css; this file only bridges WordPress blocks to the kit and
+holds post-only parts. It contains no colour literals.
 */
 
-/* Tokens — the arcade palette (games.rfditservices.com), sourced verbatim
-   from RFD_IT_Services_Site/tailwind.config.js `colors` and
-   themes/portfolio/assets/css/input.css `.glass-panel` / `.glow-primary`.
-   Dark is the DEFAULT and ONLY mode: the arcade itself has no light
-   variant (nothing in tailwind.config.js or input.css defines one), so
-   "closer to the arcade" means staying dark-only rather than inventing a
-   light theme the source of truth doesn't have. --lane-building is the
-   arcade's own primary (cyan) — the arcade IS the building lane.
-   --lane-consulting takes the arcade's tertiary (Royal Blue, #bccbff) per
-   Robert's brief ("secondary/tertiary accent if defined"): secondary
-   (#4edea3, Emerald) is already spoken for as --result's success/positive
-   semantic, so tertiary keeps lane-consulting visually distinct from
-   lane-building's cyan while staying inside the arcade's own palette. */
+/* Load order (functions.php): tokens, fonts, components, doors, the shared site-tokens.css, then this file. */
+
+/* ---- Emerald accent (four doors, theme unification approved 2026-12-03) ----
+   https://rfditservices.com/site-tokens.css (rfd62794/RFD_IT_Services_Site static/site-tokens.css) carries the
+   Emerald accent until the kit's own Emerald release (v3.0.0) is vendored here. It defines only --site-* and
+   --nav-* tokens, so the kit's accent roles are pointed at them here, with the same role choices as the Arcade
+   door (static/css/arcade.css there): hover uses the dim pair, ink is the page background colour.
+   Declared on <body>, not <html>, so each role can fall back to the kit's own value (stashed on <html> as
+   --blog-kit-*) when site-tokens.css does not load: the page then keeps the kit blue instead of losing its accent.
+   The WordPress presets that point at the accent roles are re-declared on <body> for the same reason (core
+   declares them on :root, where the kit blue would otherwise be resolved). When the kit v3.0.0 is vendored,
+   delete this block. */
 :root {
-  --bg:#0b1326; --surface:#171f33; --surface-high:#222a3e; --text:#dbe2fd; --muted:#bdc8d1; --line:#3e484f;
-  --accent:#8ed5ff; --accent-strong:#38bdf8; --accent-soft:rgba(142,213,255,0.12); --result:#4edea3;
-  --lane-consulting:#bccbff; --lane-building:#8ed5ff;
-  color-scheme: dark;
+  --blog-kit-accent: var(--rfd-accent);
+  --blog-kit-accent-strong: var(--rfd-accent-strong);
+  --blog-kit-accent-soft: var(--rfd-accent-soft);
+  --blog-kit-accent-ink: var(--rfd-accent-ink);
+  --blog-kit-link: var(--rfd-link);
+  --blog-kit-focus: var(--rfd-focus);
+}
+body.rfd-base {
+  --rfd-accent: var(--nav-accent, var(--blog-kit-accent));
+  --rfd-accent-strong: var(--nav-accent-dim, var(--blog-kit-accent-strong));
+  --rfd-accent-soft: var(--nav-accent-bg, var(--blog-kit-accent-soft));
+  --rfd-accent-ink: var(--site-accent-ink, var(--blog-kit-accent-ink));
+  --rfd-link: var(--nav-accent, var(--blog-kit-link));
+  --rfd-focus: var(--nav-accent, var(--blog-kit-focus));
+  --wp--preset--color--accent: var(--rfd-accent);
+  --wp--preset--color--accent-soft: var(--rfd-accent-soft);
+  --wp--preset--color--accent-1: var(--rfd-accent);
+  --wp--preset--color--accent-2: var(--rfd-accent-strong);
+  --wp--preset--color--accent-3: var(--rfd-accent);
 }
 
-/* Self-hosted fonts — same three families and mechanism as the arcade's
-   input.css font-face block, paths relative to this stylesheet. Only the
-   weights the arcade itself loads are self-hosted (Sora 700, Hanken
-   Grotesk 400, JetBrains Mono 400); headings use 700 throughout so the
-   browser never has to fake-bold a missing weight. */
-@font-face { font-family: "Sora"; font-weight: 700; font-style: normal; font-display: swap; src: url("assets/fonts/sora-latin-700-normal.woff2") format("woff2"); }
-@font-face { font-family: "Hanken Grotesk"; font-weight: 400; font-style: normal; font-display: swap; src: url("assets/fonts/hanken-grotesk-latin-400-normal.woff2") format("woff2"); }
-@font-face { font-family: "JetBrains Mono"; font-weight: 400; font-style: normal; font-display: swap; src: url("assets/fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2"); }
+/* ---- Neutralise Twenty Twenty-Five / core layout spacing (kit components own spacing) ---- */
+.wp-site-blocks { padding: 0; }
+.wp-site-blocks > * { margin-block: 0; }
+.wp-block-template-part.rfd-header, .wp-block-template-part.rfd-footer { margin: 0; }
+.wp-block-template-part.rfd-footer { margin-top: var(--rfd-space-8); }
+main.rfd-container > * + * { margin-top: var(--rfd-space-5); }
+main.rfd-container > .rfd-hero { margin-top: 0; }
+.rfd-card > *, .rfd-card__body > * { margin-block: 0; }
 
-/* Type scale — widths/sizes unchanged from the previous pass; only the
-   families change (display: Sora, body: Hanken Grotesk). */
-body {
-  background: var(--bg);
-  color: var(--text);
-  font-family: "Hanken Grotesk", system-ui, -apple-system, "Segoe UI", sans-serif;
-  font-size: 16px;
-  line-height: 1.55;
-}
-h1, h2, h3, h4, h5, h6 {
-  font-family: "Sora", system-ui, -apple-system, "Segoe UI", sans-serif;
-}
-h1 { font-size: 28px; font-weight: 700; }
-h2 { font-size: 22px; font-weight: 700; }
-h3 { font-size: 17px; font-weight: 700; }
-@media (min-width: 768px) {
-  body { font-size: 17px; }
-  h1 { font-size: 44px; }
-}
+/* ---- Post cards: query loop post-template becomes the kit card grid ---- */
+.wp-block-post-template.rfd-grid-cards { list-style: none; margin: 0; padding: 0; }
+.wp-block-post-template.rfd-grid-cards > li.wp-block-post { margin: 0; padding: 0; display: flex; }
+.wp-block-post-template.rfd-grid-cards > li > .rfd-card { flex: 1 1 auto; }
+.rfd-card__media .wp-block-post-featured-image { margin: 0; width: 100%; height: 100%; }
+.rfd-card__media .wp-block-post-featured-image img { width: 100%; height: 100%; aspect-ratio: auto; object-fit: cover; display: block; }
+.rfd-card__body .wp-block-post-terms { display: flex; flex-wrap: wrap; gap: var(--rfd-space-2); }
+.wp-block-post-terms__separator { display: none; }
+.rfd-card__body .wp-block-post-excerpt { margin: 0; }
+.rfd-card__body .wp-block-post-excerpt__excerpt { margin: 0; }
+.rfd-card__meta .wp-block-post-date, .rfd-card__meta .wp-block-post-time-to-read { margin: 0; font: inherit; color: inherit; }
+.rfd-card__title.wp-block-post-title { font-size: var(--rfd-text-lg); }
 
-/* Content widths — same as the office: 720px reading column, 1080px index. */
-.container { max-width: 1080px; margin: 0 auto; padding: 0 20px; }
-.container-narrow { max-width: 720px; margin: 0 auto; padding: 0 20px; }
+/* ---- Archive, category and search headings ---- */
+.wp-block-query-title, .wp-block-term-description { margin: 0; }
+.rfd-pills.wp-block-categories { display: flex; flex-wrap: wrap; gap: var(--rfd-space-2); margin: 0; padding: 0; list-style: none; }
+.rfd-pills.wp-block-categories li { margin: 0; }
 
-/* Buttons and chips */
-.btn-primary {
-  display: inline-block;
-  padding: 8px 16px;
-  border-radius: 8px;
-  background: var(--accent);
-  color: #00354a !important; /* arcade's on-primary; not in the requested token list, so hardcoded */
-  text-decoration: none;
-  font-weight: 600;
-}
-.btn-primary:hover, .btn-primary:focus-visible { background: var(--accent-strong); opacity: 1; }
-.chip {
-  display: inline-block;
-  padding: 2px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--surface-high);
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: none;
-}
-.chip:hover { color: var(--accent); border-color: var(--accent); }
-.pill-row { display: flex; flex-wrap: wrap; gap: 8px; list-style: none; padding: 0; margin: 16px 0 28px; }
-.pill-row .cat-item a, .pill-row a {
-  display: inline-block;
-  padding: 4px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--line);
-  background: var(--surface-high);
-  color: var(--muted);
-  font-size: 14px;
-  text-decoration: none;
-}
-.pill-row .cat-item a:hover, .pill-row a:hover { border-color: var(--accent); color: var(--accent); }
+/* ---- Pagination (core block, buttons come from kit classes added in functions.php) ---- */
+.wp-block-query-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: var(--rfd-space-3); margin-top: var(--rfd-space-6); }
+.wp-block-query-pagination-numbers { display: flex; flex-wrap: wrap; gap: var(--rfd-space-2); }
+.wp-block-query-pagination span.page-numbers { display: inline-flex; align-items: center; justify-content: center; min-height: 32px;
+  min-width: 32px; padding: var(--rfd-space-1) var(--rfd-space-3); border: 1px solid transparent; border-radius: var(--rfd-radius-2);
+  font-size: var(--rfd-text-xs); color: var(--rfd-text-dim); }
+.wp-block-query-pagination span.page-numbers.current { background: var(--rfd-accent-soft); border-color: var(--rfd-accent); color: var(--rfd-accent); font-weight: var(--rfd-weight-semibold); }
 
-/* Card — the arcade's .arcade-card base pattern, now with the arcade's own
-   hover glow (RFD_IT_Services_Site input.css .glow-primary: 0 0 15px
-   rgba(142,213,255,0.2)) instead of a plain border change. */
-.arcade-card { display: flex; flex-direction: column; gap: 6px; padding: 12px; border: 1px solid var(--line, #3e484f);
-  border-top: 4px solid var(--game-color, var(--accent, #8ed5ff)); border-radius: 10px;
-  background: var(--surface, #171f33); color: var(--text, #dbe2fd); text-decoration: none; }
-.arcade-card:hover, .arcade-card:focus-visible {
-  border-color: var(--game-color, var(--accent, #8ed5ff));
-  box-shadow: 0 0 15px 0px rgba(142, 213, 255, 0.2);
-}
+/* ---- Search block: input and button take kit form classes in functions.php ---- */
+.wp-block-search__inside-wrapper { display: flex; flex-wrap: wrap; gap: var(--rfd-space-2); }
+.wp-block-search__input { flex: 1 1 14rem; width: auto; }
+.wp-block-search .wp-block-search__label { display: block; margin-bottom: var(--rfd-space-1); font-weight: var(--rfd-weight-semibold); }
 
-/* Lane edges — set the 4px top edge from the lane token instead of --game-color. */
-.lane-consulting { border-top-color: var(--lane-consulting); }
-.lane-building { border-top-color: var(--lane-building); }
-/* The block editor's post-template puts the lane class (from post_class) on the
-   <li> while the card styles below sit on the same element — and these
-   descendant forms cover templates that nest an .arcade-card inside. */
-.lane-consulting .arcade-card { border-top-color: var(--lane-consulting); }
-.lane-building .arcade-card { border-top-color: var(--lane-building); }
+/* ---- Core buttons in post content map to the kit primary button ---- */
+.wp-block-button__link, .wp-element-button { display: inline-flex; align-items: center; justify-content: center;
+  min-height: var(--rfd-control-h); padding: var(--rfd-space-2) var(--rfd-space-4); border: 1px solid transparent;
+  border-radius: var(--rfd-radius-2); background: var(--rfd-accent); color: var(--rfd-accent-ink);
+  font-family: var(--rfd-font-body); font-size: var(--rfd-text-sm); font-weight: var(--rfd-weight-semibold); text-decoration: none; }
+.wp-block-button__link:hover, .wp-element-button:hover { background: var(--rfd-accent-strong); color: var(--rfd-accent-ink); }
 
-/* Post cards in the query grid: each .wp-block-post <li> is the card, so the
-   lane class from post_class() lands on the card itself. */
-.wp-block-post-template .wp-block-post,
-.card-grid .wp-block-post {
-  display: flex; flex-direction: column; gap: 6px; padding: 12px;
-  border: 1px solid var(--line); border-top: 4px solid var(--accent);
-  border-radius: 10px; background: var(--surface); color: var(--text);
-}
-.wp-block-post-template .wp-block-post:hover {
-  border-color: var(--accent);
-  box-shadow: 0 0 15px 0px rgba(142, 213, 255, 0.2);
-}
-.wp-block-post-template .wp-block-post.lane-consulting:hover { border-color: var(--lane-consulting); }
-.wp-block-post-template .wp-block-post.lane-building:hover { border-color: var(--lane-building); }
+/* ---- Post body (.rfd-prose) bridges for core blocks ---- */
+.wp-block-post-content.rfd-prose { margin-inline: 0; }
+.rfd-prose .wp-block-quote, .rfd-prose .wp-block-pullquote { margin-inline: 0; border-width: 0 0 0 3px; border-style: solid; border-color: var(--rfd-accent); }
+.rfd-prose .wp-block-code, .rfd-prose .wp-block-preformatted { margin-inline: 0; }
+.rfd-prose .wp-block-table { margin-inline: 0; overflow-x: auto; }
+.rfd-prose .wp-block-image, .rfd-prose figure { margin-inline: 0; }
+.rfd-prose .wp-block-image img { max-width: 100%; height: auto; }
+.rfd-prose .wp-block-separator { border: 0; border-top: 1px solid var(--rfd-border); }
 
-/* Card grid: three across at 1080px, one across on phones. */
-.card-grid .wp-block-post-template,
-.wp-block-post-template.card-grid-inner {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 20px;
-}
-@media (min-width: 768px) {
-  .card-grid .wp-block-post-template,
-  .wp-block-post-template.card-grid-inner { grid-template-columns: repeat(3, 1fr); }
-}
-.card-grid .wp-block-post-featured-image img,
-.wp-block-post .wp-block-post-featured-image img {
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
-  border-radius: 8px;
-}
-.card-grid .wp-block-post-title a { color: var(--text); text-decoration: none; font-size: 20px; font-weight: 700; }
-.card-grid .wp-block-post-excerpt__excerpt { color: var(--muted); margin-bottom: 0; }
-.card-grid .wp-block-post-date { color: var(--muted); font-size: 14px; }
+/* ---- Post page chrome (post-only parts, on tokens) ---- */
+.rfd-post { max-width: 70ch; margin-inline: auto; padding-top: var(--rfd-space-7); }
+.rfd-post .wp-block-post-title { margin: 0; }
+.rfd-post .wp-block-post-terms { display: flex; flex-wrap: wrap; gap: var(--rfd-space-2); }
+.dek, .standfirst { font-size: var(--rfd-text-lg); line-height: var(--rfd-leading-snug); color: var(--rfd-text-dim); margin: 0; }
+.dek .wp-block-post-excerpt__excerpt { margin: 0; }
+.byline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--rfd-space-3); color: var(--rfd-text-dim);
+  font-size: var(--rfd-text-sm); }
+.byline > * { margin: 0; }
+.byline .wp-block-avatar img { border-radius: var(--rfd-radius-pill); display: block; }
+.rfd-post .wp-block-post-featured-image { margin: 0; }
+.rfd-post .wp-block-post-featured-image img { width: 100%; height: auto; border-radius: var(--rfd-radius-3); border: 1px solid var(--rfd-border); display: block; }
+.proof, .note { background: var(--rfd-surface-2); border: 1px solid var(--rfd-border); border-left: 4px solid var(--rfd-accent);
+  border-radius: var(--rfd-radius-2); padding: var(--rfd-space-3) var(--rfd-space-4); }
+.note.what-changed, .proof.what-changed { border-left-color: var(--rfd-ok); }
+.note.what-changed strong, .proof.what-changed strong { color: var(--rfd-ok); }
 
-/* Code blocks — surface-high with outline-variant (--line) borders, per the
-   arcade's elevated-surface treatment for chrome that sits above cards. */
-pre, code {
-  font-family: "JetBrains Mono", ui-monospace, Consolas, monospace;
-}
-pre {
-  background: var(--surface-high);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  padding: 16px;
-  overflow-x: auto;
-  font-size: 14px;
-}
-code { background: var(--surface-high); border: 1px solid var(--line); border-radius: 4px; padding: 1px 5px; font-size: 0.92em; }
-pre code { border: none; padding: 0; background: none; }
+/* Meta text always takes a kit text role (the parent theme colours these blocks with its own muted grey). */
+.byline, .byline .wp-block-post-date, .byline .wp-block-post-time-to-read, .byline .wp-block-post-author-name,
+.byline .wp-block-comment-date, .byline .wp-block-comment-author-name, .rfd-card__meta .wp-block-post-date,
+.rfd-card__meta .wp-block-post-time-to-read { color: var(--rfd-text-dim); }
+.byline .wp-block-comment-author-name { color: var(--rfd-text); font-weight: var(--rfd-weight-semibold); }
 
-/* Callouts — surface-high with outline-variant borders; --result (arcade
-   secondary, Emerald) for the "what changed" variant. */
-.proof, .note {
-  background: var(--surface-high);
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--accent);
-  border-radius: 8px;
-  padding: 12px 16px;
-  margin: 20px 0;
-}
-.note.what-changed, .proof.what-changed { border-left-color: var(--result); }
-.note.what-changed strong, .proof.what-changed strong { color: var(--result); }
+/* Card media placeholder (post without a featured image): a drawn shape in the kit media frame. */
+.rfd-card__media:empty::before { content: ""; width: 28%; height: 44%; border-radius: var(--rfd-radius-3);
+  background: currentColor; opacity: 0.25; }
 
-/* Post page chrome */
-.standfirst { font-size: 20px; color: var(--muted); }
-.dek { font-size: 19px; color: var(--muted); }
-.byline { display: flex; align-items: center; gap: 12px; margin: 16px 0; color: var(--muted); font-size: 14px; }
-.byline .photo img, .byline .wp-block-avatar img { border-radius: 999px; }
-.author-box {
-  display: flex; gap: 16px; align-items: flex-start;
-  background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
-  padding: 20px; margin-top: 40px;
-}
-.author-box .wp-block-avatar img { border-radius: 999px; }
+/* ---- Comments (kit cards and form classes) ---- */
+.rfd-comments { margin-top: var(--rfd-space-7); }
+.rfd-comments > * + * { margin-top: var(--rfd-space-5); }
+.rfd-comments .wp-block-comment-template { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--rfd-space-4); }
+.rfd-comments .wp-block-comment-template li { margin: 0; }
+.rfd-comments .wp-block-comment-template ol { list-style: none; padding-left: var(--rfd-space-5); margin-top: var(--rfd-space-4); }
+.rfd-comments .wp-block-comment-content { margin-top: var(--rfd-space-3); }
+.rfd-comments .wp-block-comment-reply-link a { font-size: var(--rfd-text-sm); }
+.rfd-comments .comment-form { display: grid; gap: var(--rfd-space-4); max-width: 36rem; }
+.rfd-comments .comment-form p { margin: 0; display: grid; gap: var(--rfd-space-1); }
+.rfd-comments .comment-form .comment-form-cookies-consent { display: flex; align-items: center; gap: var(--rfd-space-2); }
+.rfd-comments .comment-reply-title { font-family: var(--rfd-font-display); font-size: var(--rfd-text-xl); }
+.wp-block-comments-pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--rfd-space-3); }
+.wp-block-comments-pagination-numbers { display: flex; gap: var(--rfd-space-2); }
 
-/* Lane CTA blocks: shown only when body carries the matching lane class. */
-.lane-cta { display: none; }
-body.lane-consulting .lane-cta-consulting,
-body.lane-building .lane-cta-building { display: block; }
-.lane-cta-consulting > .wp-block-group,
-.lane-cta-building > .wp-block-group,
-.lane-cta-inner {
-  background: var(--accent-soft);
-  border: 1px solid var(--line);
-  border-left: 4px solid var(--accent);
-  border-radius: 10px;
-  padding: 20px;
-}
-body.lane-consulting .lane-cta-inner { border-left-color: var(--lane-consulting); }
-body.lane-building .lane-cta-inner { border-left-color: var(--lane-building); }
+/* ---- Lane call to action: shown only when the body carries the matching lane class ---- */
+.lane-cta { display: none; margin-top: var(--rfd-space-7); }
+body.lane-consulting .lane-cta-consulting, body.lane-building .lane-cta-building { display: block; }
+.lane-cta-inner { background: var(--rfd-accent-soft); border: 1px solid var(--rfd-border); border-left: 4px solid var(--rfd-accent);
+  border-radius: var(--rfd-radius-3); padding: var(--rfd-space-5); }
+.lane-cta-inner > * + * { margin-top: var(--rfd-space-3); }
+.lane-cta-inner > * { margin-block-end: 0; }
 
-/* Header / footer chrome */
-.site-brand a { font-family: "Sora", system-ui, sans-serif; color: var(--accent); font-weight: 700; font-size: 20px; letter-spacing: -0.01em; text-decoration: none; }
-.site-header {
-  position: sticky;
-  top: 0;
-  z-index: 50;
-  background: rgba(11, 19, 38, 0.72); /* --bg tinted translucent — the arcade's .glass-panel effect */
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border-bottom: 1px solid var(--line);
-}
-.wp-block-navigation a {
-  font-family: "JetBrains Mono", ui-monospace, Consolas, monospace;
-  font-size: 12px;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: var(--muted);
-}
-.wp-block-navigation a:hover { color: var(--accent); }
-.wp-block-navigation .current-menu-item a,
-.wp-block-navigation a[aria-current="page"] { color: var(--accent); font-weight: 600; }
-.site-footer { border-top: 1px solid var(--line); margin-top: 60px; color: var(--muted); font-size: 14px; }
-.site-footer h3, .site-footer .wp-block-heading {
-  font-family: "JetBrains Mono", ui-monospace, Consolas, monospace;
-  font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.08em;
-  font-weight: 600;
-  color: var(--muted);
-}
-.site-footer a { color: var(--muted); text-decoration: none; }
-.site-footer a:hover { color: var(--accent); }
+/* ---- Print: the kit hides the chrome; keep the post readable ---- */
+@media print { .lane-cta, .wp-block-query-pagination { display: none !important; } }
+
+/* Category tags inside a card sit above the card's stretched title link. */
+.rfd-card__body .wp-block-post-terms a { position: relative; z-index: 1; }
