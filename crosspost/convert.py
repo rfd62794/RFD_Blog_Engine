@@ -10,7 +10,11 @@ _TABLE_TAGS = {"table"}
 
 
 def escape_liquid(s: str) -> str:
-    """Wrap text containing Liquid openers in raw tags so Dev.to leaves it alone."""
+    """Wrap prose containing Liquid openers in raw tags so Dev.to leaves it alone.
+
+    Not used for code: Dev.to (Forem) already wraps code blocks and inline code in raw tags
+    itself, and a second wrapping would nest them (a Liquid error) or show as text.
+    """
     if "{%" in s or "{{" in s:
         return "{% raw %}" + s + "{% endraw %}"
     return s
@@ -20,7 +24,8 @@ def _esc_text(s: str) -> str:
     s = s.replace("\\", "\\\\")
     for ch in "*_`":
         s = s.replace(ch, "\\" + ch)
-    return s
+    # Entities were unescaped; put angle brackets back so prose like "the <div> tag" stays text.
+    return s.replace("<", "&lt;").replace(">", "&gt;")
 
 
 def _attrs_str(attrs) -> str:
@@ -45,6 +50,26 @@ class _Converter(HTMLParser):
         self.quote = 0
 
     # ---- helpers
+    def _li(self):
+        """The innermost open list item, as a mutable ["li", emitted], or None."""
+        for el in reversed(self.stack):
+            if el[0] == "li":
+                return el
+            if el[0] != "code":
+                return None
+        return None
+
+    def _emit_li(self, li, text: str):
+        indent = "    " * max(len(self.lists) - 1, 0)
+        if not li[1]:
+            lst = self.lists[-1] if self.lists else {"ordered": False, "n": 0}
+            lst["n"] += 1
+            marker = f"{lst['n']}. " if lst["ordered"] else "- "
+            self.blocks.append(("LI", indent + marker + text))
+            li[1] = True
+        elif text:
+            self.blocks.append(("LI", indent + "   " + text))
+
     def _flush(self, prefix: str = ""):
         text = "".join(self.buf).strip()
         self.buf = []
@@ -81,16 +106,27 @@ class _Converter(HTMLParser):
             self._flush()
             self.stack.append((tag,))
         elif tag in ("p", "div"):
-            self._flush()
+            if self._li() is not None:
+                if self.buf:
+                    self.buf.append(" ")
+            else:
+                self._flush()
         elif tag == "blockquote":
             self._flush()
             self.quote += 1
         elif tag in ("ul", "ol"):
-            self._flush()
+            li = self._li()
+            if li is not None:  # nested list: the parent item's text goes out first
+                text = "".join(self.buf).strip()
+                self.buf = []
+                if text or not li[1]:
+                    self._emit_li(li, text)
+            else:
+                self._flush()
             self.lists.append({"ordered": tag == "ol", "n": 0, "items": []})
         elif tag == "li":
             self._flush()
-            self.stack.append(("li",))
+            self.stack.append(["li", False])
         elif tag in ("em", "i"):
             self.buf.append("*")
         elif tag in ("strong", "b"):
@@ -122,7 +158,7 @@ class _Converter(HTMLParser):
         if self.pre is not None:
             if tag == "pre":
                 code = "".join(self.pre).strip("\n")
-                self.blocks.append(escape_liquid(f"```{self.pre_lang}\n{code}\n```"))
+                self.blocks.append(f"```{self.pre_lang}\n{code}\n```")
                 self.pre = None
             return
         if re.fullmatch(r"h[1-6]", tag):
@@ -130,21 +166,25 @@ class _Converter(HTMLParser):
             if self.stack and self.stack[-1][0] == tag:
                 self.stack.pop()
         elif tag in ("p", "div"):
-            self._flush()
+            if self._li() is None:
+                self._flush()
         elif tag == "blockquote":
             self._flush()
             self.quote = max(0, self.quote - 1)
         elif tag == "li":
-            lst = self.lists[-1] if self.lists else {"ordered": False, "n": 0}
-            lst["n"] += 1
-            marker = f"{lst['n']}. " if lst["ordered"] else "- "
+            li = self._li()
             text = "".join(self.buf).strip()
             self.buf = []
-            indent = "  " * max(len(self.lists) - 1, 0)
-            if text:
-                self.blocks.append(("LI", indent + marker + text))
-            if self.stack and self.stack[-1][0] == "li":
-                self.stack.pop()
+            if li is not None:
+                if text or not li[1]:
+                    if text or li[1]:
+                        self._emit_li(li, text)
+                while self.stack and self.stack[-1][0] != "li":
+                    self.stack.pop()
+                if self.stack:
+                    self.stack.pop()
+            elif text:
+                self.blocks.append(("LI", "- " + text))
         elif tag in ("ul", "ol"):
             self._flush()
             if self.lists:
@@ -168,7 +208,7 @@ class _Converter(HTMLParser):
         elif self.pre is not None:
             self.pre.append(data)
         elif self.stack and self.stack[-1][0] == "code":
-            self.buf.append(escape_liquid(data))  # inline code: no markdown escaping
+            self.buf.append(data)  # inline code: no markdown or Liquid escaping (Dev.to does it)
         else:
             data = re.sub(r"\s+", " ", data)
             self.buf.append(escape_liquid(_esc_text(data)))

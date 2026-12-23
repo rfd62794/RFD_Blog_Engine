@@ -29,11 +29,12 @@ def mk_post(pid, date, status="publish", content="<p>Hello</p>", tags=(1,)):
 
 class FakeHttp:
     def __init__(self, posts=(), remote=(), tags=None, create_status=201, create_responses=None,
-                 drafts=(), publish_status=200):
+                 drafts=(), publish_status=200, publish_keeps_draft=False):
         self.posts = {p["id"]: p for p in posts}
         self.remote = list(remote)
         self.drafts = dict(drafts)  # canonical url -> unpublished Dev.to article id
         self.publish_status = publish_status
+        self.publish_keeps_draft = publish_keeps_draft
         self.publishes = []
         self.tags = tags or {1: "Compliance", 2: "my-tag", 3: "a_b", 4: "d", 5: "e", 6: "f"}
         self.create_status = create_status
@@ -78,7 +79,10 @@ class FakeHttp:
             self.publishes.append(aid)
             if self.publish_status != 200:
                 return httpx.Response(self.publish_status, json={"error": "x"})
-            return httpx.Response(200, json={"id": aid, "url": f"https://dev.to/x/{aid}"})
+            if self.publish_keeps_draft:
+                return httpx.Response(200, json={"id": aid, "url": "u", "published_at": None})
+            return httpx.Response(200, json={"id": aid, "url": f"https://dev.to/x/{aid}",
+                                             "published_at": "2026-12-28T14:05:00Z"})
         if method == "POST" and url.endswith("/api/articles"):
             self.creates.append(kw["json"]["article"])
             if self.create_responses:
@@ -234,9 +238,68 @@ def test_retry_after_respected(env):
 
 def test_unfinished_claim_blocks(env):
     FileLedger(env["LEDGER_URI"][5:]).save(
-        {"entries": [{"wp_id": 2, "link": "l", "status": "pending"}]}, "0")
+        {"entries": [{"wp_id": 2, "link": "l", "status": "pending",
+                      "created_at": (NOW - timedelta(seconds=60)).isoformat()}]}, "0")
     with pytest.raises(CrosspostError, match="unfinished"):
         go(env, FakeHttp())
+
+
+def test_stale_claim_found_on_devto_is_marked_done(env):
+    link = "https://blog.example/2/"
+    FileLedger(env["LEDGER_URI"][5:]).save(
+        {"entries": [{"wp_id": 2, "link": link, "status": "pending", "kind": "new",
+                      "created_at": (NOW - timedelta(hours=1)).isoformat()}]}, "0")
+    http = FakeHttp([mk_post(2, "2026-12-01T00:00:00")], remote=[link])
+    assert "cleaned up 1" in go(env, http)
+    assert ledger_of(env)[0]["status"] == "done"
+    go(env, http)
+    assert http.creates == []
+
+
+def test_stale_claim_not_on_devto_is_dropped(env):
+    FileLedger(env["LEDGER_URI"][5:]).save(
+        {"entries": [{"wp_id": 2, "link": "https://blog.example/2/", "status": "pending",
+                      "kind": "new", "created_at": (NOW - timedelta(hours=1)).isoformat()}]}, "0")
+    http = FakeHttp([mk_post(2, "2026-12-01T00:00:00")])
+    go(env, http)
+    assert ledger_of(env) == [] and http.creates == []
+    go(env, http)  # next run copies it normally
+    assert len(http.creates) == 1
+
+
+def test_since_format_normalised(env):
+    env["CROSSPOST_SINCE"] = "2026-12-01T00:00:00Z"
+    http = FakeHttp([mk_post(2, "2026-11-30T23:00:00"), mk_post(3, "2026-12-01T00:00:00")])
+    go(env, http)
+    assert [a["canonical_url"] for a in http.creates] == ["https://blog.example/3/"]
+    env["CROSSPOST_SINCE"] = "Dec 1"
+    with pytest.raises(CrosspostError, match="CROSSPOST_SINCE"):
+        go(env, http)
+
+
+def test_password_protected_post_never_copied(env):
+    p = mk_post(2, "2026-12-01T00:00:00", content="")
+    p["content"]["protected"] = True
+    http = FakeHttp([p])
+    assert go(env, http) == "nothing to copy"
+
+
+def test_long_title_and_tags_trimmed(env):
+    p = mk_post(2, "2026-12-01T00:00:00", tags=(7,))
+    p["title"]["rendered"] = "T" * 200
+    http = FakeHttp([p], tags={7: "x" * 40})
+    go(env, http)
+    assert len(http.creates[0]["title"]) == 128
+    assert http.creates[0]["tags"] == ["x" * 30]
+
+
+def test_draft_kept_unpublished_by_front_matter_is_an_error(env):
+    link = "https://blog.example/2/"
+    http = FakeHttp([mk_post(2, "2026-12-01T00:00:00")], drafts={link: 77},
+                    publish_keeps_draft=True)
+    with pytest.raises(CrosspostError, match="kept article 77 unpublished"):
+        go(env, http)
+    assert ledger_of(env) == []
 
 
 # ---- conversion
@@ -266,7 +329,22 @@ def test_convert_elements():
 def test_convert_liquid_escaping():
     md = html_to_markdown("<p>use {{ name }} and {% if x %}</p><pre>{{ a }}</pre>")
     assert "{% raw %}use {{ name }} and {% if x %}{% endraw %}" in md
-    assert "{% raw %}```\n{{ a }}\n```{% endraw %}" in md
+    assert "```\n{{ a }}\n```" in md and "{% raw %}```" not in md  # Dev.to escapes code
+
+
+def test_convert_lists_nested_and_paragraph_items():
+    assert html_to_markdown("<ul><li>A<ul><li>B</li></ul></li><li>C</li></ul>") == (
+        "- A\n    - B\n- C\n")
+    assert html_to_markdown("<ul><li><p>one</p></li><li><p>two</p></li></ul>") == (
+        "- one\n- two\n")
+    assert html_to_markdown("<ol><li>x</li><li>y<ol><li>z</li></ol></li></ol>") == (
+        "1. x\n2. y\n    1. z\n")
+
+
+def test_convert_angle_brackets_in_prose_and_inline_code():
+    md = html_to_markdown("<p>the &lt;div&gt; tag and <code>a&lt;b {{ c }}</code></p>")
+    assert "the &lt;div&gt; tag" in md
+    assert "`a<b {{ c }}`" in md
 
 
 # ---- backfill

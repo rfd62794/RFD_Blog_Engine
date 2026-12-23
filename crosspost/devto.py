@@ -8,6 +8,8 @@ from .errors import CrosspostError
 
 _BASE = "https://dev.to/api"
 MAX_TAGS = 4
+MAX_TAG_LEN = 30
+MAX_TITLE_LEN = 128
 MAX_RETRIES = 3
 
 
@@ -25,7 +27,7 @@ def normalize_tags(tags: list[str]) -> list[str]:
     """Dev.to tags are alphanumeric: strip everything else, keep four (as DevToHandler does)."""
     out: list[str] = []
     for t in tags:
-        t = re.sub(r"[^0-9a-zA-Z]", "", t).lower()
+        t = re.sub(r"[^0-9a-zA-Z]", "", t).lower()[:MAX_TAG_LEN]
         if t and t not in out:
             out.append(t)
     return out[:MAX_TAGS]
@@ -74,6 +76,8 @@ class DevTo:
             page += 1
 
     def create(self, title: str, body_markdown: str, tags: list[str], canonical_url: str) -> dict:
+        if len(title) > MAX_TITLE_LEN:
+            title = title[: MAX_TITLE_LEN - 3].rstrip() + "..."
         payload = {"article": {
             "title": title, "body_markdown": body_markdown, "published": True,
             "canonical_url": canonical_url, "tags": normalize_tags(tags),
@@ -83,7 +87,16 @@ class DevTo:
     def publish_draft(self, article_id: int) -> dict:
         """Publish one of the account's own unpublished articles, leaving its content as is."""
         payload = {"article": {"published": True}}
-        return self._send("PUT", f"{_BASE}/articles/{int(article_id)}", payload, "publish")
+        data = self._send("PUT", f"{_BASE}/articles/{int(article_id)}", payload, "publish")
+        # Front matter `published: false` in the draft's body wins over the field: Dev.to then
+        # answers 200 and keeps the draft. Never count that as published.
+        if data.get("published") is False or (
+            "published" not in data and not data.get("published_at")
+        ):
+            raise CrosspostError(
+                f"Dev.to kept article {int(article_id)} unpublished; check its front matter"
+            )
+        return data
 
     def _send(self, method: str, url: str, payload: dict, what: str) -> dict:
         for attempt in range(MAX_RETRIES + 1):
@@ -100,5 +113,7 @@ class DevTo:
             data = r.json()
             if "id" not in data:
                 raise CrosspostError(f"Dev.to {what} returned no article id")
-            return {"id": data["id"], "url": data.get("url", "")}
+            out = {"id": data["id"], "url": data.get("url", "")}
+            out.update({k: data[k] for k in ("published", "published_at") if k in data})
+            return out
         raise CrosspostError(f"Dev.to {what} failed (HTTP 429)")

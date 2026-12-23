@@ -31,7 +31,7 @@ New package `crosspost/` (`__main__.py`, `wordpress.py`, `devto.py`, `convert.py
 ## 3. The work
 
 1. Read published posts from the public API, newest first, only those with `date_gmt` on or after
-   `CROSSPOST_SINCE` (required setting; the first value is `2026-11-29T00:00:00`). Older posts
+   `CROSSPOST_SINCE` (required setting; the first value was `2026-11-29T00:00:00`; at go-live on 2026-12-23 it became `2026-12-23T00:00:00`, see `crosspost/README.md`). Older posts
    are never copied.
 2. Skip a post that is in the ledger, or whose `link` already appears as `canonical_url` in the
    account's own articles (`GET https://dev.to/api/articles/me/all`, header `api-key`, paged).

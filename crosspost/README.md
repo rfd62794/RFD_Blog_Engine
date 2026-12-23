@@ -18,8 +18,10 @@ REST API (no credential, no writes) and creates **at most one** Dev.to article p
    not yet on Dev.to is copied. It opens with
    `Originally published on <date> on my blog.` `backfill.json` ships empty
    (`{"ids": [], "every_days": 3}`); only listed ids are ever backfilled.
-3. HTML is converted to Markdown with the standard library; Liquid openers (`{%`, `{{`) are
-   wrapped in raw tags. Up to four tags are sent (letters and digits only).
+3. HTML is converted to Markdown with the standard library; Liquid openers (`{%`, `{{`) in
+   prose are wrapped in raw tags (code is left alone: Dev.to escapes code itself). Up to four
+   tags are sent (letters and digits only, 30 characters each); titles over 128 characters
+   are shortened. Password-protected posts are never copied.
 4. The ledger (JSON in a Cloud Storage object) is claimed with a generation precondition
    *before* the create and finalised right after, so two overlapping runs cannot both create.
    A failed create removes the claim. A leftover unfinished claim fails every run with one
@@ -42,14 +44,24 @@ REST API (no credential, no writes) and creates **at most one** Dev.to article p
 ./crosspost/deploy.ps1 -Project <project-id> -Region <region> -AlertEmail <you@example.com>
 ```
 
-Without `-Apply` this only prints the commands. With `-Apply` it runs them. The job is
-created with `CROSSPOST_LIVE=0`. Add the key to the secret yourself (the script never
-touches a secret value), run the job once and read the log line `DRY RUN: would create ...`.
+Without `-Apply` this only prints the commands. With `-Apply` it runs them (PowerShell 7.2+;
+Cloud Shell has `pwsh`). It is safe to re-run: resources that exist are skipped. The first
+`-Apply` stops before the job deploy because the secret has no key yet. Add the key yourself
+(the script never touches a secret value), re-run, then run the job once and read the log
+line `DRY RUN: would ...`.
 
 ## Going live
 
-Redeploy with `-Live` (sets `CROSSPOST_LIVE=1`), or run
 `gcloud run jobs update devto-crosspost --update-env-vars CROSSPOST_LIVE=1 --region <region>`.
+
+A run that died between Dev.to and the ledger leaves a pending claim. The next run blocks for
+10 minutes (another run may still be going), then cleans it up by itself: marked done if the
+post is published on Dev.to, dropped otherwise.
+
+Do not also run the engine's `devto_sync` / `publish_to_devto` for new posts while this job is
+live: `devto_sync` only checks its own local log, so it could create a second copy. An
+unpublished Dev.to draft made by `publish_to_devto` for a post newer than `CROSSPOST_SINCE`
+is published by this job (that is the "one copy" rule above).
 
 ## Rollback
 

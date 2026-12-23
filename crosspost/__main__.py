@@ -17,6 +17,19 @@ from .wordpress import WordPress
 log = logging.getLogger("crosspost")
 DEFAULT_BLOG = "https://blog.rfditservices.com"
 DEFAULT_BACKFILL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "backfill.json")
+# A pending claim older than this cannot belong to a live run (task timeout is 300 s).
+STALE_CLAIM_SECONDS = 600
+
+
+def normalize_since(value: str) -> str:
+    """CROSSPOST_SINCE in WordPress's date_gmt form (YYYY-MM-DDTHH:MM:SS, UTC)."""
+    try:
+        dt = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        raise CrosspostError("CROSSPOST_SINCE must look like 2026-12-23T00:00:00") from None
+    if dt.tzinfo is not None:
+        dt = dt.astimezone(timezone.utc).replace(tzinfo=None)
+    return dt.strftime("%Y-%m-%dT%H:%M:%S")
 
 
 def _now() -> datetime:
@@ -48,6 +61,7 @@ def run(env: dict, http, now: datetime | None = None, sleep=time.sleep) -> str:
     since = env.get("CROSSPOST_SINCE")
     if not since:
         raise CrosspostError("CROSSPOST_SINCE is required")
+    since = normalize_since(since)
     live = env.get("CROSSPOST_LIVE") == "1"
     now = now or _now()
     key = env.get("DEVTO_API_KEY")
@@ -62,15 +76,35 @@ def run(env: dict, http, now: datetime | None = None, sleep=time.sleep) -> str:
     ledger = open_ledger(uri, http)
     data, generation = ledger.load()
     entries = data.setdefault("entries", [])
+    remote = devto.own_articles()
+
+    # An unfinished claim: a run is still going, or one died between Dev.to and the ledger.
+    stale = []
+    for e in entries:
+        if e.get("status") != "pending":
+            continue
+        age = (now - _parse(e["created_at"])).total_seconds()
+        if age < STALE_CLAIM_SECONDS:
+            raise CrosspostError(
+                f"ledger has an unfinished entry for post {e['wp_id']} from a run still going"
+            )
+        stale.append(e)
+    if stale:
+        for e in stale:
+            art = remote.get(normalize_url(e["link"]))
+            if art is not None and art["published"]:
+                e.update(status="done", devto_id=art.get("id"), resolved="found on Dev.to")
+                log.info("stale claim for post %s: found on Dev.to, marked done", e["wp_id"])
+            else:
+                entries.remove(e)
+                log.info("stale claim for post %s: not on Dev.to, dropped", e["wp_id"])
+        if not live:
+            return "dry run: stale claims would be cleaned up; nothing written"
+        ledger.save(data, generation)
+        return f"cleaned up {len(stale)} stale ledger claim(s)"
+
     copied_ids = {e["wp_id"] for e in entries}
     copied_links = {e["link"] for e in entries}
-    for e in entries:
-        if e.get("status") == "pending":
-            raise CrosspostError(
-                f"ledger has an unfinished entry for post {e['wp_id']}; check Dev.to, then fix it"
-            )
-
-    remote = devto.own_articles()
 
     def on_devto(p: dict) -> dict | None:
         return remote.get(normalize_url(p["link"]))

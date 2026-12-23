@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import html
+import logging
 
 from .errors import CrosspostError
+
+log = logging.getLogger("crosspost")
 
 _FIELDS = "id,date_gmt,link,slug,title,excerpt,content,tags,categories,status,featured_media"
 
@@ -16,6 +19,11 @@ class WordPress:
     def _get(self, path: str, params: dict):
         r = self.http.request("GET", self.base + path, params=params)
         return r
+
+    @staticmethod
+    def _protected(raw: dict) -> bool:
+        """Password-protected posts are 'publish' but their content is hidden: never copy."""
+        return bool((raw.get("content") or {}).get("protected"))
 
     @staticmethod
     def _post(raw: dict) -> dict:
@@ -48,6 +56,9 @@ class WordPress:
             for raw in rows:
                 if raw.get("status") != "publish":
                     continue
+                if raw["date_gmt"] >= since and self._protected(raw):
+                    log.info("skip post %s: password-protected", raw["id"])
+                    continue
                 if raw["date_gmt"] >= since:
                     out.append(self._post(raw))
             if rows[-1]["date_gmt"] < since:
@@ -63,7 +74,7 @@ class WordPress:
         if r.status_code != 200:
             raise CrosspostError(f"WordPress post read failed (HTTP {r.status_code})")
         raw = r.json()
-        if raw.get("status") != "publish":
+        if raw.get("status") != "publish" or self._protected(raw):
             return None
         return self._post(raw)
 
