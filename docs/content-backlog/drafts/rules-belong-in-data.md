@@ -37,7 +37,7 @@ The Alaska row is a good example of why the boring fields matter. Alaska has no 
 
 **Unverified rules are visible.** Nine rows came from unofficial copies or were "no rule found" results I couldn't confirm. They are applied by default because skipping them would be less safe, but there is a switch to exclude them, and the result tells you when it did.
 
-**Changes are diffs.** Pennsylvania changed its rule on October 18, 2026. That was a change to one row, and the commit shows exactly what moved. In code it would have been buried in a function.
+**Changes are diffs.** Pennsylvania changed its rule in October 2026. That was a change to one row, and the commit shows exactly what moved. In code it would have been buried in a function.
 
 **The engine stays small.** It knows about windows, days, holidays and candidates. It doesn't know about Kentucky.
 
@@ -45,7 +45,7 @@ The Alaska row is a good example of why the boring fields matter. Alaska has no 
 
 Some rules don't fit a schema. Michigan's 9 a.m. start lives in a statute about harassing calls. New York's emergency ban applies by county or town. Mississippi names "Central Standard Time". Those got a `notes` field and a "readings worth a lawyer's look" section in the README, rather than a clever field that pretends the ambiguity isn't there.
 
-There is also one honest gap: the rules aren't versioned by date yet. Pennsylvania's new rule applies even if you ask about a date before October 18. I wrote that in the README's "what it does not do" list.
+There is also one honest gap: the rules aren't versioned by date yet. Pennsylvania's new rule applies even if you ask about a date before October 2026. I wrote that in the README's "what it does not do" list.
 
 ## The pattern I'm keeping
 

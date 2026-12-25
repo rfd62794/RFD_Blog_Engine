@@ -20,7 +20,7 @@ From the rule table in my calling-hours library (each rule has its citation and 
 - **Alabama:** no Sundays or holidays; otherwise 8 a.m. to 8 p.m.
 - **Louisiana:** no Sundays or state holidays; otherwise 8 a.m. to 8 p.m.
 - **Mississippi:** no Sundays; otherwise 8 a.m. to 8 p.m.
-- **Pennsylvania:** no Sundays or holidays; 9 a.m. to 7 p.m., since October 18, 2026.
+- **Pennsylvania:** no Sundays or holidays; 9 a.m. to 7 p.m., since October 2026.
 - **Rhode Island:** weekdays 9 to 6, Saturday 10 to 5, no Sundays or holidays.
 - **Texas:** Sunday noon to 9 p.m.; other days 9 to 9.
 - **Utah:** no Sundays or holidays.
