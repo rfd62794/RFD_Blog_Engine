@@ -23,11 +23,11 @@ Each of the 50 states, plus DC and Puerto Rico, is one object. The fields that m
 - `citation`: the statute section
 - `source_url`: where I read it
 - `retrieved`: the date I read it
-- `source_type`: official or secondary
-- `verified`: true only if I read the official text
+- `source_type`: statute, regulation, agency page, or secondary (an unofficial copy)
+- `verified`: true only if the rule was confirmed in an official source
 - `notes`: anything odd, in plain English
 
-The Alaska row is a good example of why the boring fields matter. Alaska has no calling-hours rule beyond the federal one. The row says that, names the two statute sections I checked, says I read them from an unofficial copy because the official site wouldn't load for me, and marks the row unverified.
+The Alaska row is a good example of why the boring fields matter. Alaska has no calling-hours rule beyond the federal one. At first the row said that, named the two statute sections I checked, said I read them from an unofficial copy because the official site wouldn't load for me, and was marked unverified. A month later it was confirmed on the state Department of Law's own page, and the row now says that instead.
 
 "No rule" is a claim too. It deserves a source as much as "8 a.m. to 8 p.m." does.
 
@@ -35,9 +35,9 @@ The Alaska row is a good example of why the boring fields matter. Alaska has no 
 
 **A lawyer can review it.** Nobody should trust a compliance tool written by one person in a week. The useful thing I can do is make it cheap to check. A generated table lists every rule with its citation and link, and a reviewer can work down it without opening a single `.py` file.
 
-**Unverified rules are visible.** Nine rows came from unofficial copies or were "no rule found" results I couldn't confirm. They are applied by default because skipping them would be less safe, but there is a switch to exclude them, and the result tells you when it did.
+**Unverified rules are visible.** In the first version, nine rows came from unofficial copies or were "no rule found" results I couldn't confirm. All of them have since been checked against a state source, and the README names the two (Georgia and Oklahoma) that still lean partly on unofficial copies. An unverified row is applied by default because skipping it would be less safe, but there is a switch to exclude such rows, and the result tells you when it did.
 
-**Changes are diffs.** Pennsylvania changed its rule in October 2026. That was a change to one row, and the commit shows exactly what moved. In code it would have been buried in a function.
+**Changes are diffs.** Pennsylvania changed its rule in October 2026. Sources differ by a day on the start date, and I later moved mine to the earlier one to be cautious. That was a change to one row, and the commit shows exactly what moved. In code it would have been buried in a function.
 
 **The engine stays small.** It knows about windows, days, holidays and candidates. It doesn't know about Kentucky.
 
