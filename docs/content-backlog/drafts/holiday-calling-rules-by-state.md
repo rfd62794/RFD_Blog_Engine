@@ -36,7 +36,7 @@ A statute that bans calls "on a legal holiday" leaves you to decide what a legal
 2. **The state's own holiday list.** More accurate, and different in every state. Alabama, for example, has days like Mardi Gras and Confederate Memorial Day that aren't federal.
 3. **Both.** The cautious answer.
 
-My library blocks the federal 11 by default and takes an `extra_holidays` list for state-only days, so the state's own calendar can be added without changing code.
+My library started with the federal 11 for every state. It now keeps a holiday list for each state that bans holiday calls, so Alabama's Mardi Gras is blocked in Alabama. An `extra_holidays` list adds any other day without changing code.
 
 ## Actual date or observed date?
 
