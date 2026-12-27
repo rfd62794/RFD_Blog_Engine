@@ -44,12 +44,14 @@ def npa_union(phone_table):
 
 Now an area code answers "these are all the places this number could be". A call has to be allowed in every one of them. That is cautious, and it is supposed to be.
 
-The union has a blind spot, and it caught me. When an area code runs out of numbers, a new one is laid over the same places. The data had only one zone for some of the newer codes: Kentucky's 364 sits on top of 270, which is Central and Eastern, but 364 was listed as Eastern only. Florida's 689 was listed as Central, and it covers Orlando. So newer codes now take their zones from the code they overlay:
+The union has a blind spot, and it caught me. When an area code runs out of numbers, a new one is laid over the same places. The data had only one zone for some of the newer codes: Kentucky's 364 sits on top of 270, which is Central and Eastern, but 364 was listed as Eastern only. Florida's 689 was listed as Central, and it covers Orlando. So these codes now take their zones from the code they overlay. In the function above, that goes just before the `return`:
 
 ```python
 OVERLAYS = {"364": "270", "448": "850", "458": "541", "689": "407", "930": "812", "986": "208"}
-for new, old in OVERLAYS.items():
-    zones[new] = zones[old]
+
+    # inside npa_union, before the return
+    for new, old in OVERLAYS.items():
+        zones[new] = zones[old]
 ```
 
 There is an opt-in for less caution: narrow by the full six-digit prefix (area code plus exchange) when the data has an entry for it. That is closer to where the number was issued. It is still not where the person lives.
